@@ -4,7 +4,7 @@
  * BandBuddy AI — serverless AI proxy (Vercel Node.js function).
  *
  *   POST /api/generate
- *   Body: { section: 'writing' | 'speaking' | 'planner', exam: 'ielts' | 'pte', ... }
+ *   Body: { section: 'writing' | 'speaking' | 'planner' | 'question', exam: 'ielts' | 'pte', ... }
  *
  * The Groq API key and model name stay on the server:
  *   GROQ_API_KEY  — required
@@ -49,6 +49,25 @@ const LEVELS = {
 
 const WEAK_AREAS = ['writing', 'speaking', 'listening', 'reading', 'grammar', 'vocabulary'];
 const HOURS_OPTIONS = [0.5, 1, 1.5, 2, 3];
+
+const TOPIC_DOMAINS = [
+  'education and schools',
+  'environment and climate',
+  'technology and social media',
+  'health and lifestyle',
+  'work and careers',
+  'cities and transport',
+  'food and agriculture',
+  'culture and traditions',
+  'travel and tourism',
+  'science and research',
+  'family and relationships',
+  'money and shopping habits',
+  'sport and exercise',
+  'arts and entertainment',
+  'housing and neighbourhoods',
+  'energy and natural resources'
+];
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -138,7 +157,7 @@ function buildWriting(exam, body) {
   const task = WRITING_TASKS[exam][taskKey];
   if (!task) return { error: `Choose a valid writing task for ${examName}.` };
 
-  const prompt = text(body.prompt, 2500);
+  const prompt = text(body.prompt, 3500);
   const answer = text(body.answer, 8000);
   if (prompt.length < 10) return { error: 'Please paste the question or task prompt.' };
   if (!answer) return { error: 'Please write or paste your answer first.' };
@@ -328,6 +347,78 @@ function buildPlanner(exam, body) {
   return { system, user, maxTokens: 3000, temperature: 0.5 };
 }
 
+function buildQuestion(exam, body) {
+  const examName = EXAMS[exam];
+  const taskKey = line(body.task, 20).toLowerCase();
+  const task = WRITING_TASKS[exam][taskKey];
+  if (!task) return { error: `Choose a valid writing task for ${examName}.` };
+
+  const avoid = (Array.isArray(body.avoid) ? body.avoid : [])
+    .map((q) => line(q, 280))
+    .filter(Boolean)
+    .slice(-8);
+  const domain = TOPIC_DOMAINS[Math.floor(Math.random() * TOPIC_DOMAINS.length)];
+
+  let taskRules;
+  if (exam === 'ielts' && taskKey === 'task1') {
+    taskRules = [
+      'Task: IELTS Writing Task 1 (Academic).',
+      'The candidate cannot see any chart, graph, map or picture, so the question must include ALL the data it refers to as plain text directly inside the prompt: a simple table (rows and columns using " | " separators), clearly labelled figures, a short numbered list of steps for a process, or a short text description of a map/plan.',
+      'Choose ONE format only (for example a table of figures with 2-3 categories and 3-4 years, a list of percentages for a pie chart, a process with 5-6 steps, or a before/after plan). Do not mention any chart, graph, map or image that is not fully described in the text.',
+      'End with the standard instruction: "Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words."',
+      'Keep the whole question under about 230 words.'
+    ];
+  } else if (exam === 'ielts') {
+    taskRules = [
+      'Task: IELTS Writing Task 2 (Essay).',
+      'Write an original essay prompt in the style of IELTS Writing Task 2: choose ONE type such as opinion (agree/disagree), discuss both views and give your opinion, advantages and disadvantages, problem and solution, or a two-part question. Do not include any data or tables.',
+      'End with the standard instruction: "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."',
+      'Keep the whole question under about 90 words.'
+    ];
+  } else if (taskKey === 'swt') {
+    taskRules = [
+      'Task: PTE Summarize Written Text (SWT).',
+      'Write an original short academic or general-interest passage of about 110-150 words that can be summarised in one sentence. Vary the topic and field (science, society, business, environment, technology, education, health, culture).',
+      'Put the passage first, then on a new line add the instruction: "Summarise the passage above in ONE sentence of 5 to 75 words."',
+      'Do not add a title, author, source or extra commentary.'
+    ];
+  } else {
+    taskRules = [
+      'Task: PTE Write Essay (WE).',
+      'Write an original essay topic in the style of PTE Write Essay: a clear 1-2 sentence prompt that invites an argument, discussion or opinion. Do not include data or tables.',
+      'End with the instruction: "Write a 200-300 word essay on this topic."',
+      'Keep the whole question under about 60 words.'
+    ];
+  }
+
+  const system = [
+    `You are BandBuddy AI, a ${examName} teacher who writes fresh, original writing practice questions.`,
+    `Create ONE brand-new practice question for ${examName} — ${task.label}.`,
+    'Rules:',
+    '- The topic and wording must be original. Never copy real past exam questions or well-known published practice questions, and never claim the question is a real or past exam question.',
+    '- Vary the topic, context, names, numbers and wording on every request so each question feels new.',
+    ...taskRules.map((r) => '- ' + r),
+    '- Reply with ONE valid JSON object and nothing else (no markdown, no code fences): {"question": string}',
+    '- All of the question text goes inside the "question" string, using \\n for line breaks. Use plain text only: no markdown formatting, no bold, no asterisks, no bullet symbols other than plain "-" or numbered lines. Do not add an answer, sample response or notes.'
+  ].join('\n');
+
+  const userLines = [
+    `Exam: ${examName}`,
+    `Writing task: ${task.label}`,
+    'Write a new, original practice question for this task.',
+    `For variety, you may anchor it in a context related to: ${domain}.`
+  ];
+  if (avoid.length) {
+    userLines.push('', 'The student has already seen these questions. Do NOT repeat or closely paraphrase their topics or wording:');
+    avoid.forEach((q, i) => userLines.push(`${i + 1}. ${q}`));
+  } else {
+    userLines.push('Make sure the topic is not one of the most common or overused practice questions.');
+  }
+  userLines.push('', 'Return the JSON now.');
+
+  return { system, user: userLines.join('\n'), maxTokens: 2500, temperature: 0.8 };
+}
+
 /* ------------------------------------------------------------------ */
 /* Groq call                                                           */
 /* ------------------------------------------------------------------ */
@@ -460,6 +551,10 @@ async function askGroq({ system, user, maxTokens, temperature }) {
 function normalizeResult(section, raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
 
+  if (section === 'question') {
+    return { question: text(src.question, 3500) };
+  }
+
   if (section === 'planner') {
     const milestones = Array.isArray(src.weekly_milestones)
       ? src.weekly_milestones
@@ -540,8 +635,8 @@ module.exports = async function handler(req, res) {
   const section = line(body.section, 20).toLowerCase();
   const exam = line(body.exam, 10).toLowerCase();
 
-  if (!['writing', 'speaking', 'planner'].includes(section)) {
-    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking or planner.' });
+  if (!['writing', 'speaking', 'planner', 'question'].includes(section)) {
+    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking, planner or question.' });
   }
   if (!EXAMS[exam]) {
     return sendJson(res, 400, { error: 'Choose a valid exam: IELTS or PTE.' });
@@ -551,6 +646,7 @@ module.exports = async function handler(req, res) {
   try {
     if (section === 'writing') built = buildWriting(exam, body);
     else if (section === 'speaking') built = buildSpeaking(exam, body);
+    else if (section === 'question') built = buildQuestion(exam, body);
     else built = buildPlanner(exam, body);
   } catch (err) {
     console.error('[api/generate] prompt build error:', err);
@@ -564,6 +660,9 @@ module.exports = async function handler(req, res) {
   try {
     const rawResult = await askGroq(built);
     const result = normalizeResult(section, rawResult);
+    if (section === 'question' && !result.question) {
+      throw httpError(502, 'The AI did not return a question. Please try again.');
+    }
     return sendJson(res, 200, { section, exam, result });
   } catch (err) {
     if (err && err.expose) {

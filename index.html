@@ -47,16 +47,26 @@
     <section class="panel card" id="panel-writing" role="tabpanel" aria-labelledby="tab-writing" data-panel="writing">
       <div class="panel-head">
         <h3>Writing Check</h3>
-        <p>Paste the question and your answer. You'll get an estimated score, criterion-by-criterion feedback and practical tips.</p>
+        <p>A fresh practice question is generated for your exam and task. Edit it or write your own, add your answer, and get an estimated score with practical feedback.</p>
       </div>
       <form id="writing-form" novalidate>
-        <div class="field">
-          <label for="writing-task">Writing task</label>
-          <select id="writing-task"></select>
+        <div class="field-row">
+          <div class="field">
+            <label for="writing-task">Writing task</label>
+            <select id="writing-task"></select>
+          </div>
+          <div class="field field-btn">
+            <span class="label-spacer" aria-hidden="true">&nbsp;</span>
+            <button type="button" class="btn btn-secondary" id="writing-new">🔄 Naya Sawaal</button>
+          </div>
         </div>
         <div class="field">
-          <label for="writing-prompt">Question / task prompt</label>
-          <textarea id="writing-prompt" rows="3" maxlength="2500" placeholder="Paste the question here…"></textarea>
+          <div class="label-row">
+            <label for="writing-prompt">Question / task prompt</label>
+            <span class="meta" id="writing-question-status" role="status" aria-live="polite"></span>
+          </div>
+          <textarea id="writing-prompt" rows="6" maxlength="3500" placeholder="Naya sawaal yahan apne aap aayega… You can also edit it or paste your own question."></textarea>
+          <p class="form-error question-error" id="writing-question-error" role="alert" hidden></p>
         </div>
         <div class="field">
           <div class="label-row">
@@ -85,7 +95,7 @@
           </div>
           <div class="field field-btn">
             <span class="label-spacer" aria-hidden="true">&nbsp;</span>
-            <button type="button" class="btn btn-secondary" id="speaking-new">🔄 New question</button>
+            <button type="button" class="btn btn-secondary" id="speaking-new">🔄 Naya Sawaal</button>
           </div>
         </div>
 

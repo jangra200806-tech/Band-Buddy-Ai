@@ -8,10 +8,10 @@ A simple, mobile-friendly practice tool for **IELTS** and **PTE Academic** built
 ## Features
 
 - **IELTS / PTE switch** — tasks, question banks and score scales change with your exam.
-- **✍️ Writing Check** — paste a question and your answer, get an estimated band/score, criterion-by-criterion feedback, strengths, improvements and a rewrite tip.
+- **✍️ Writing Check** — a fresh, original AI practice question is generated automatically when the page loads and whenever you change the exam or task, or tap **🔄 Naya Sawaal**. The question appears in the "Question / task prompt" box; you only write your answer. If you've already typed an answer, you're asked to confirm before the question is replaced. For tasks that would normally need a chart or image (IELTS Task 1), all data is given as plain text/table instead. You then get an estimated band/score, criterion-by-criterion feedback, strengths, improvements and a rewrite tip.
   - IELTS: Task 1 (Academic), Task 2 (Essay)
   - PTE: Summarize Written Text (SWT), Write Essay (WE)
-- **🎤 Speaking Practice** — practice question bank with a "New question" button, "Read aloud" (browser text-to-speech), optional voice input via the Web Speech API with a typing fallback, then estimated feedback and a sample answer.
+- **🎤 Speaking Practice** — practice question bank with a **🔄 Naya Sawaal** button that shows a new question automatically, "Read aloud" (browser text-to-speech), optional voice input via the Web Speech API with a typing fallback, then estimated feedback and a sample answer.
   - IELTS: Part 1, Part 2 Cue Card, Part 3
   - PTE: Read Aloud, Answer Short Question
 - **🗓️ Study Planner** — enter your level, target, exam date, daily study time, days per week and weak areas; get milestones, a day-by-day plan for the week and quick tips.

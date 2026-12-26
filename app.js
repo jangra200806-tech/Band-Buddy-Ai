@@ -14,14 +14,12 @@
         {
           value: 'task1',
           label: 'Task 1 — Academic (chart / process)',
-          guide: 'Recommended: 150+ words',
-          placeholder: 'Paste the Task 1 question here (e.g., "The chart below shows… Summarise the information…").'
+          guide: 'Recommended: 150+ words'
         },
         {
           value: 'task2',
           label: 'Task 2 — Essay',
-          guide: 'Recommended: 250+ words',
-          placeholder: 'Paste the Task 2 essay question here…'
+          guide: 'Recommended: 250+ words'
         }
       ],
       speakingTasks: [
@@ -64,14 +62,12 @@
         {
           value: 'swt',
           label: 'Summarize Written Text (SWT)',
-          guide: 'One sentence, 5–75 words',
-          placeholder: 'Paste the passage or question for Summarize Written Text here…'
+          guide: 'One sentence, 5–75 words'
         },
         {
           value: 'we',
           label: 'Write Essay (WE)',
-          guide: '200–300 words',
-          placeholder: 'Paste the essay topic here…'
+          guide: '200–300 words'
         }
       ],
       speakingTasks: [
@@ -113,7 +109,10 @@
     baseText: '',
     committed: '',
     ignoreTranscript: false,
-    speechError: ''
+    speechError: '',
+    writingTaskValue: '',
+    writingQuestionSeq: 0,
+    recentWritingQuestions: []
   };
 
   function $(selector, root) {
@@ -351,7 +350,7 @@
     var tasks = EXAM_DATA[state.exam].writingTasks;
     var current = tasks.filter(function (t) { return t.value === $('#writing-task').value; })[0] || tasks[0];
     $('#writing-guide').textContent = current.guide;
-    $('#writing-prompt').placeholder = current.placeholder;
+    state.writingTaskValue = $('#writing-task').value;
   }
 
   function clearWritingFeedback() {
@@ -361,13 +360,85 @@
     setError($('#writing-error'), '');
   }
 
+  function hasWritingAnswer() {
+    return $('#writing-answer').value.trim().length > 0;
+  }
+
+  function confirmReplaceWritingQuestion() {
+    if (!hasWritingAnswer()) return true;
+    return window.confirm(
+      'Aapne answer likhna shuru kar diya hai. Naya sawaal load karne par aapka answer clear ho jayega. Kya aap naya sawaal lena chahte hain?'
+    );
+  }
+
+  /** Ask the AI (via /api/generate, section "question") for a fresh writing question. */
+  function loadWritingQuestion(options) {
+    var opts = options || {};
+    var resultEl = $('#writing-result');
+    var qErrEl = $('#writing-question-error');
+    var statusEl = $('#writing-question-status');
+    var promptEl = $('#writing-prompt');
+    var answerEl = $('#writing-answer');
+    var btn = $('#writing-new');
+
+    setError($('#writing-error'), '');
+    setError(qErrEl, '');
+    statusEl.textContent = 'Naya sawaal ban raha hai…';
+    statusEl.classList.add('is-loading');
+    setBusy(btn, true, 'Sawaal ban raha hai…');
+
+    var payload = {
+      section: 'question',
+      exam: state.exam,
+      task: $('#writing-task').value,
+      avoid: state.recentWritingQuestions.slice(-8)
+    };
+    var seq = ++state.writingQuestionSeq;
+
+    callAI(payload).then(function (result) {
+      if (seq !== state.writingQuestionSeq) return;
+      var question = String(result.question || '').trim();
+      if (!question) throw new Error('AI ne koi sawaal nahi bheja. Please try again.');
+      promptEl.value = question;
+      state.recentWritingQuestions.push(question);
+      if (state.recentWritingQuestions.length > 8) state.recentWritingQuestions.shift();
+      if (opts.clearAnswer) {
+        answerEl.value = '';
+        updateCount('#writing-answer', '#writing-count');
+      }
+      resultEl.hidden = true;
+      resultEl.innerHTML = '';
+      statusEl.textContent = '';
+      statusEl.classList.remove('is-loading');
+      setError(qErrEl, '');
+    }).catch(function (err) {
+      if (seq !== state.writingQuestionSeq) return;
+      statusEl.textContent = '';
+      statusEl.classList.remove('is-loading');
+      var reason = (err && err.message) ? err.message : 'Something went wrong.';
+      setError(qErrEl, 'Naya sawaal load nahi hua: ' + reason + " Dobara try karne ke liye 'Naya Sawaal' dabayein.");
+    }).finally(function () {
+      if (seq === state.writingQuestionSeq) setBusy(btn, false);
+    });
+  }
+
   function initWriting() {
     $('#writing-task').addEventListener('change', function () {
+      if (!confirmReplaceWritingQuestion()) {
+        $('#writing-task').value = state.writingTaskValue;
+        return;
+      }
       syncWritingTask();
       clearWritingFeedback();
+      loadWritingQuestion({ clearAnswer: true });
     });
     $('#writing-answer').addEventListener('input', function () {
       updateCount('#writing-answer', '#writing-count');
+    });
+    $('#writing-new').addEventListener('click', function () {
+      if (!confirmReplaceWritingQuestion()) return;
+      clearWritingFeedback();
+      loadWritingQuestion({ clearAnswer: true });
     });
 
     $('#writing-form').addEventListener('submit', function (e) {
@@ -387,7 +458,7 @@
       var words = countWords(payload.answer);
 
       if (payload.prompt.length < 10) {
-        setError(errEl, 'Please paste the question or task prompt first.');
+        setError(errEl, "Please add the question or task prompt first (or tap 'Naya Sawaal').");
         $('#writing-prompt').focus();
         return;
       }
@@ -731,10 +802,11 @@
 
     var cfg = EXAM_DATA[exam];
 
-    // Writing
+    // Writing: load a fresh AI question for the selected exam + task
     fillSelect($('#writing-task'), cfg.writingTasks);
     syncWritingTask();
     clearWritingFeedback();
+    loadWritingQuestion({ clearAnswer: true });
 
     // Speaking
     stopListening();
@@ -759,7 +831,12 @@
     initPlanner();
 
     $$('.exam-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () { setExam(btn.dataset.exam); });
+      btn.addEventListener('click', function () {
+        var exam = btn.dataset.exam;
+        if (exam === state.exam) return;
+        if (!confirmReplaceWritingQuestion()) return;
+        setExam(exam);
+      });
     });
 
     setExam('ielts', true);
