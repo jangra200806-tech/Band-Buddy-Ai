@@ -37,6 +37,37 @@
       </div>
     </section>
 
+    <!-- ============ KAISE USE KAREIN: 3 STEPS ============ -->
+    <section class="howto" aria-labelledby="howto-title">
+      <div class="howto-head">
+        <p class="eyebrow">Kaise use karein</p>
+        <h3 id="howto-title">3 simple steps mein practice shuru karo</h3>
+      </div>
+      <ol class="howto-steps">
+        <li>
+          <span class="howto-num" aria-hidden="true">1</span>
+          <div>
+            <strong>Exam chuno, section kholo</strong>
+            <p>Upar se IELTS ya PTE select karo, phir Writing, Speaking, Mock Test ya Planner kholo.</p>
+          </div>
+        </li>
+        <li>
+          <span class="howto-num" aria-hidden="true">2</span>
+          <div>
+            <strong>Sawaal ka answer do</strong>
+            <p>Sawaal apne aap aata hai — likho ya mic se bolo, phir score aur easy feedback paao.</p>
+          </div>
+        </li>
+        <li>
+          <span class="howto-num" aria-hidden="true">3</span>
+          <div>
+            <strong>Roz practice karke improve karo</strong>
+            <p>Word Coach se words save karo, Daily Challenge poora karo aur streak banaye rakho.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
     <!-- ============ HOME: DAILY CHALLENGE + STREAK + MY WORDS ============ -->
     <section class="dashboard" id="dashboard" aria-label="Daily practice and saved words">
       <article class="dash-card challenge-card" aria-labelledby="daily-title">
@@ -69,6 +100,7 @@
     <div class="tabs" role="tablist" aria-label="Practice sections">
       <button type="button" class="tab active" id="tab-writing" role="tab" aria-selected="true" aria-controls="panel-writing" data-tab="writing">✍️ <span>Writing Check</span></button>
       <button type="button" class="tab" id="tab-speaking" role="tab" aria-selected="false" aria-controls="panel-speaking" data-tab="speaking" tabindex="-1">🎤 <span>Speaking Practice</span></button>
+      <button type="button" class="tab" id="tab-mock" role="tab" aria-selected="false" aria-controls="panel-mock" data-tab="mock" tabindex="-1">⏱️ <span>Mock Test</span></button>
       <button type="button" class="tab" id="tab-planner" role="tab" aria-selected="false" aria-controls="panel-planner" data-tab="planner" tabindex="-1">🗓️ <span>Study Planner</span></button>
     </div>
 
@@ -152,6 +184,17 @@
         <button type="submit" class="btn btn-primary" id="speaking-submit"><span class="btn-label">Get speaking feedback</span></button>
       </form>
       <div class="result" id="speaking-result" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- ============ MOCK TEST ============ -->
+    <section class="panel card" id="panel-mock" role="tabpanel" aria-labelledby="tab-mock" data-panel="mock" hidden>
+      <div class="panel-head">
+        <h3>Mock Test</h3>
+        <p>Ek mini timed test: 1 Writing aur 1 Speaking sawaal. Time khatam hote hi answer apne aap submit ho jata hai, aur end mein report card milta hai.</p>
+      </div>
+      <div id="mock-body">
+        <div class="loading-box"><span class="spinner" aria-hidden="true"></span><span>Mock test load ho raha hai…</span></div>
+      </div>
     </section>
 
     <!-- ============ STUDY PLANNER ============ -->

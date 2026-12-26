@@ -46,6 +46,8 @@ body {
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.55;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   background:
     radial-gradient(900px 420px at 10% -10%, rgba(124, 58, 237, 0.13), transparent 60%),
     radial-gradient(700px 380px at 100% 0%, rgba(14, 165, 233, 0.12), transparent 60%),
@@ -186,7 +188,7 @@ main.container {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   padding: 6px;
   margin: 6px 0 16px;
@@ -1133,7 +1135,7 @@ textarea::placeholder {
 }
 
 .hinglish-error {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
 }
 
 .hinglish-tag {
@@ -1256,6 +1258,351 @@ textarea::placeholder {
   box-shadow: var(--ring);
 }
 
+/* ---------- "Kaise use karein" 3-step guide ---------- */
+
+.howto {
+  margin: 6px 0 16px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.howto-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-bottom: 10px;
+}
+
+.howto-head .eyebrow {
+  margin: 0;
+  font-size: 0.7rem;
+}
+
+.howto-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+}
+
+.howto-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.howto-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.howto-num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+}
+
+.howto-steps strong {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  margin-bottom: 2px;
+}
+
+.howto-steps p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* ---------- Mock Test ---------- */
+
+.mock-intro {
+  display: grid;
+  gap: 12px;
+}
+
+.mock-exam-tag {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.mock-format {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.mock-format-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 13px;
+  background: linear-gradient(135deg, #f5f6ff, #f0f9ff);
+  border: 1px solid #dfe3ff;
+  border-radius: 14px;
+}
+
+.mock-format-card > div {
+  min-width: 0;
+}
+
+.mock-format-icon {
+  flex: none;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.mock-format-card strong {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--brand-dark);
+}
+
+.mock-format-card p {
+  margin: 2px 0 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.mock-format-time {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.mock-rules {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.86rem;
+  color: #33405c;
+}
+
+.mock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mock-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  border: 1px solid #c7d2fe;
+  color: var(--brand-dark);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mock-timer strong {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.mock-timer.is-low {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.mock-timer-track {
+  height: 7px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: #e8ebf5;
+  overflow: hidden;
+}
+
+.mock-timer-bar {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brand), var(--brand-2));
+  transition: width 0.4s linear;
+}
+
+.mock-notice {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: #7c4a03;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.mock-timer-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.mock-error-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.mock-report-head {
+  align-items: flex-start;
+}
+
+.mock-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mock-part {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  border: 1px solid #dfe3ff;
+}
+
+.mock-part.skipped {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.mock-part-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--brand-dark);
+}
+
+.mock-part.skipped .mock-part-tag {
+  color: var(--muted);
+}
+
+.mock-part strong {
+  font-size: 1.3rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.mock-part.skipped strong {
+  font-size: 0.98rem;
+  color: var(--muted);
+}
+
+.mock-part small {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.mock-skip-note {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+
+.mock-swot {
+  margin-bottom: 16px;
+}
+
+.mock-plan-block {
+  margin-bottom: 16px;
+}
+
+.mock-plan {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.mock-disclaimer {
+  margin: 14px 0 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Explicit "Try again" buttons after API errors */
+.retry-btn {
+  width: 100%;
+}
+
+.result > .retry-btn {
+  margin-top: 10px;
+}
+
+.hinglish-retry {
+  margin: 0 0 14px;
+}
+
+/* ---------- Overflow guards for long AI text on small screens ---------- */
+
+.question-text,
+.challenge-prompt,
+.result,
+.howto,
+.mock-format-card,
+.mock-part-tag,
+.wc-words,
+.wc-meaning,
+.wc-example,
+.criterion,
+.feedback-box,
+.tip-box,
+.day-card,
+.timeline li,
+.alert.error,
+.form-error,
+.pill {
+  overflow-wrap: anywhere;
+}
+
+.pill {
+  max-width: 100%;
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {
@@ -1319,6 +1666,20 @@ textarea::placeholder {
     font-size: 0.85rem;
   }
 
+  .howto {
+    padding: 12px 12px;
+    margin-bottom: 14px;
+  }
+
+  .howto-steps {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .howto-steps li {
+    padding: 9px 10px;
+  }
+
   .tabs {
     gap: 4px;
     padding: 5px;
@@ -1350,6 +1711,30 @@ textarea::placeholder {
 
   .btn-primary {
     padding: 13px 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .mock-parts {
+    grid-template-columns: 1fr;
+  }
+
+  .wc-item {
+    flex-wrap: wrap;
+  }
+
+  .wc-item .btn-save {
+    margin-left: auto;
+  }
+
+  .tab {
+    font-size: 0.76rem;
+    padding: 9px 3px;
+  }
+
+  .mock-timer {
+    font-size: 0.8rem;
+    padding: 4px 10px;
   }
 }
 

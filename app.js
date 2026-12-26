@@ -96,9 +96,52 @@
     }
   };
 
+  var MOCK_PLAN = {
+    ielts: {
+      title: 'IELTS Mini Mock Test',
+      writing: { label: 'Task 2 — Essay', seconds: 30 * 60, timeLabel: '30 min', guide: 'Recommended: 250+ words' },
+      speaking: { label: 'Part 2 — Cue Card', seconds: 3 * 60, timeLabel: '3 min', guide: 'Speak or type your answer' }
+    },
+    pte: {
+      title: 'PTE Academic Mini Mock Test',
+      writing: { label: 'Write Essay (WE)', seconds: 20 * 60, timeLabel: '20 min', guide: 'Recommended: 200–300 words' },
+      speaking: { label: 'Read Aloud', seconds: 3 * 60, timeLabel: '3 min', guide: 'Read the passage aloud, or type it' }
+    }
+  };
+
   /* ------------------------------------------------------------------ */
   /* State + tiny DOM helpers                                            */
   /* ------------------------------------------------------------------ */
+
+  function blankMockState() {
+    return {
+      phase: 'idle',
+      exam: '',
+      seq: 0,
+      step: 0,
+      questions: null,
+      answers: { writing: '', speaking: '' },
+      wordCounts: { writing: 0, speaking: 0 },
+      skipped: { writing: false, speaking: false },
+      writingResult: null,
+      speakingResult: null,
+      report: null,
+      error: '',
+      notice: '',
+      evaluatingStep: '',
+      autoTriggered: false,
+      timerId: null,
+      endsAt: 0,
+      stepSeconds: 0,
+      remainingMs: 0,
+      recognition: null,
+      listening: false,
+      ignoreMockTranscript: false,
+      baseText: '',
+      committed: '',
+      speechError: ''
+    };
+  }
 
   var state = {
     exam: 'ielts',
@@ -115,7 +158,8 @@
     recentWritingQuestions: [],
     challenge: null,
     challengeSeq: 0,
-    wordsOpen: false
+    wordsOpen: false,
+    mock: blankMockState()
   };
 
   // Latest feedback per section, kept so Word Coach saves and the Hinglish toggle can act on it.
@@ -313,7 +357,8 @@
     }
     var html = '<div class="result-tools">' + hinglishButtonHtml(st, section) + '</div>';
     if (st.hinglishError) {
-      html += '<div class="alert error hinglish-error" role="alert">' + esc(st.hinglishError) + '</div>';
+      html += '<div class="alert error hinglish-error" role="alert">' + esc(st.hinglishError) + '</div>' +
+        '<button type="button" class="btn btn-secondary retry-btn hinglish-retry" data-action="toggle-hinglish" data-section="' + esc(section) + '">🔄 Try again</button>';
     }
     if (st.showHinglish && st.hinglish) {
       html += renderHinglishResult(st.hinglish, st.result, st.exam, section);
@@ -378,7 +423,7 @@
     }).catch(function (err) {
       if (feedbackState[section] !== st) return;
       st.hinglishLoading = false;
-      st.hinglishError = 'Hinglish explanation load nahi hua: ' + ((err && err.message) ? err.message : 'Something went wrong.') + ' Dobara try karne ke liye button phir se dabayein.';
+      st.hinglishError = 'Hinglish explanation load nahi hua: ' + ((err && err.message) ? err.message : 'Something went wrong.') + ' Neeche Try again dabayein.';
       renderFeedbackView(section);
     });
   }
@@ -453,9 +498,34 @@
     resultEl.innerHTML = '<div class="loading-box"><span class="spinner" aria-hidden="true"></span><span>' + esc(message) + '</span></div>';
   }
 
-  function showError(resultEl, message) {
+  function showError(resultEl, message, retry) {
     resultEl.hidden = false;
-    resultEl.innerHTML = '<div class="alert error" role="alert">' + esc(message) + '</div>';
+    var html = '<div class="alert error" role="alert">' + esc(message) + '</div>';
+    if (retry) {
+      html += '<button type="button" class="btn btn-secondary retry-btn" data-retry="' + esc(retry) + '">🔄 Try again</button>';
+    }
+    resultEl.innerHTML = html;
+  }
+
+  function triggerFormSubmit(selector) {
+    var formEl = $(selector);
+    if (!formEl) return;
+    formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  }
+
+  function initRetryButtons() {
+    ['writing-result', 'speaking-result', 'planner-result'].forEach(function (id) {
+      var el = $('#' + id);
+      if (!el) return;
+      el.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-retry]') : null;
+        if (!btn) return;
+        var kind = btn.dataset.retry;
+        if (kind === 'writing') triggerFormSubmit('#writing-form');
+        else if (kind === 'speaking') triggerFormSubmit('#speaking-form');
+        else if (kind === 'planner') triggerFormSubmit('#planner-form');
+      });
+    });
   }
 
   function setBusy(btn, busy, busyLabel) {
@@ -703,7 +773,7 @@
   function renderChallengeError(message) {
     $('#challenge-body').innerHTML =
       '<div class="alert error" role="alert">Aaj ka challenge load nahi hua: ' + esc(message) + '</div>' +
-      '<button type="button" class="btn btn-secondary" id="challenge-retry">🔄 Dobara try karo</button>';
+      '<button type="button" class="btn btn-secondary" id="challenge-retry">🔄 Try again</button>';
   }
 
   function renderChallenge(challenge) {
@@ -870,6 +940,7 @@
   /* ------------------------------------------------------------------ */
 
   function activateTab(name) {
+    if (name !== 'mock') stopMockListening();
     $$('.tab').forEach(function (t) {
       var active = t.dataset.tab === name;
       t.classList.toggle('active', active);
@@ -1048,7 +1119,7 @@
       }).catch(function (err) {
         if (state.exam !== exam) return;
         feedbackState.writing = null;
-        showError(resultEl, err.message || 'Something went wrong. Please try again.');
+        showError(resultEl, err.message || 'Something went wrong. Please try again.', 'writing');
       }).finally(function () {
         setBusy(btn, false);
       });
@@ -1256,7 +1327,7 @@
       }).catch(function (err) {
         if (state.exam !== exam) return;
         feedbackState.speaking = null;
-        showError(resultEl, err.message || 'Something went wrong. Please try again.');
+        showError(resultEl, err.message || 'Something went wrong. Please try again.', 'speaking');
       }).finally(function () {
         setBusy(btn, false);
       });
@@ -1347,11 +1418,678 @@
         recordPractice();
       }).catch(function (err) {
         if (state.exam !== exam) return;
-        showError(resultEl, err.message || 'Something went wrong. Please try again.');
+        showError(resultEl, err.message || 'Something went wrong. Please try again.', 'planner');
       }).finally(function () {
         setBusy(btn, false);
       });
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Mock Test (1 Writing + 1 Speaking, timers, auto-submit, report)     */
+  /* ------------------------------------------------------------------ */
+
+  function mockPlanFor(exam) {
+    return MOCK_PLAN[exam] || MOCK_PLAN.ielts;
+  }
+
+  function mockStepSeconds(exam, step) {
+    var plan = mockPlanFor(exam);
+    return (step === 0 ? plan.writing : plan.speaking).seconds;
+  }
+
+  function formatMockTime(ms) {
+    var totalSecs = Math.max(0, Math.ceil(ms / 1000));
+    var mm = Math.floor(totalSecs / 60);
+    var ss = totalSecs % 60;
+    return mm + ':' + (ss < 10 ? '0' : '') + ss;
+  }
+
+  function clearMockTimer() {
+    var m = state.mock;
+    if (m && m.timerId !== null) {
+      clearInterval(m.timerId);
+      m.timerId = null;
+    }
+  }
+
+  function updateMockTimer() {
+    var m = state.mock;
+    var remaining = Math.max(0, m.endsAt - Date.now());
+    var textEl = $('#mock-timer-text');
+    var barEl = $('#mock-timer-bar');
+    var timerEl = $('#mock-timer');
+    if (textEl) textEl.textContent = formatMockTime(remaining);
+    if (barEl) {
+      var total = m.stepSeconds * 1000;
+      var pct = total > 0 ? Math.max(0, Math.min(100, (remaining / total) * 100)) : 0;
+      barEl.style.width = pct + '%';
+    }
+    if (timerEl) timerEl.classList.toggle('is-low', remaining <= 60000);
+    return remaining;
+  }
+
+  function startMockTimer() {
+    var m = state.mock;
+    clearMockTimer();
+    m.timerId = setInterval(function () {
+      if (m !== state.mock || m.phase !== 'running') {
+        clearMockTimer();
+        return;
+      }
+      var remaining = updateMockTimer();
+      if (remaining <= 0) {
+        clearMockTimer();
+        submitMockStep(true);
+      }
+    }, 500);
+    updateMockTimer();
+  }
+
+  function resetMockTest() {
+    var prev = state.mock || blankMockState();
+    clearMockTimer();
+    stopMockListening();
+    if (prev.recognition && typeof prev.recognition.abort === 'function') {
+      try { prev.recognition.abort(); } catch (_) { /* ignore */ }
+    }
+    var next = blankMockState();
+    next.seq = (prev.seq || 0) + 1;
+    next.recognition = prev.recognition || null;
+    state.mock = next;
+  }
+
+  function confirmLeaveMockTest() {
+    var m = state.mock;
+    if (!m || m.phase === 'idle') return true;
+    return window.confirm('Mock test abhi active hai. Exam badalne par mock test reset ho jayega aur progress clear ho jayega. Kya aap exam badalna chahte hain?');
+  }
+
+  /* ----- Mock speaking mic (same fallback idea as Speaking Practice) ----- */
+
+  function mockSpeechRecognitionCtor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function updateMockMicStatus(message) {
+    var el = $('#mock-mic-status');
+    if (el) el.textContent = message;
+  }
+
+  function setMockMicButton(listening) {
+    var btn = $('#mock-mic');
+    if (!btn) return;
+    btn.classList.toggle('listening', !!listening);
+    btn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+    btn.textContent = listening ? '⏹ Stop' : '🎤 Speak';
+  }
+
+  function stopMockListening() {
+    var m = state.mock;
+    if (!m) return;
+    m.ignoreMockTranscript = true;
+    var wasListening = !!(m.recognition && m.listening);
+    if (wasListening) {
+      try { m.recognition.stop(); } catch (_) { /* ignore */ }
+    }
+    m.listening = false;
+    if (wasListening) {
+      setMockMicButton(false);
+      updateMockMicStatus('Voice input ruk gaya. Mic phir dabao ya neeche type karke likho.');
+    }
+  }
+
+  function initMockSpeech() {
+    var SR = mockSpeechRecognitionCtor();
+    if (!SR) return null;
+    var m0 = state.mock;
+    if (m0.recognition) return m0.recognition;
+
+    var recognition = new SR();
+    recognition.lang = 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    m0.recognition = recognition;
+
+    recognition.onstart = function () {
+      var m = state.mock;
+      m.listening = true;
+      m.ignoreMockTranscript = false;
+      m.speechError = '';
+      m.baseText = String(m.answers.speaking || '').trim();
+      m.committed = '';
+      setMockMicButton(true);
+      updateMockMicStatus('Listening… ab bolo. Mic dobara dabao to stop hoga.');
+    };
+
+    recognition.onresult = function (event) {
+      var m = state.mock;
+      if (m.ignoreMockTranscript || m.phase !== 'running' || m.step !== 1) return;
+      var finalText = '';
+      var interim = '';
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += transcript;
+        else interim += transcript;
+      }
+      if (finalText.trim()) m.committed += (m.committed ? ' ' : '') + finalText.trim();
+      var pieces = [m.baseText, m.committed, interim.trim()].filter(Boolean);
+      m.answers.speaking = pieces.join(' ');
+      var ta = $('#mock-answer');
+      if (ta) ta.value = m.answers.speaking;
+      updateMockCount();
+      setError($('#mock-error'), '');
+    };
+
+    recognition.onerror = function (event) {
+      var m = state.mock;
+      var messages = {
+        'not-allowed': 'Microphone permission nahi mili. Aap neeche type karke apna answer de sakte ho.',
+        'service-not-allowed': 'Voice input browser ne block kar diya. Aap neeche type karke answer de sakte ho.',
+        'no-speech': 'Koi awaaz nahi aayi. Mic phir se dabao ya neeche type karke answer do.',
+        'audio-capture': 'Microphone nahi mila. Aap neeche type karke answer de sakte ho.',
+        'network': 'Voice input ke liye internet chahiye. Aap neeche type kar sakte ho.',
+        'aborted': ''
+      };
+      var msg = messages[event.error] !== undefined
+        ? messages[event.error]
+        : 'Voice input ruk gaya. Aap neeche type karke answer de sakte ho.';
+      m.speechError = msg;
+      if (msg) updateMockMicStatus(msg);
+    };
+
+    recognition.onend = function () {
+      var m = state.mock;
+      m.listening = false;
+      setMockMicButton(false);
+      if (m.speechError) {
+        m.speechError = '';
+      } else if (!m.ignoreMockTranscript) {
+        updateMockMicStatus('Voice input ruk gaya. Mic phir dabao ya neeche type karke likho.');
+      }
+    };
+
+    return recognition;
+  }
+
+  function toggleMockMic() {
+    var m = state.mock;
+    if (m.phase !== 'running' || m.step !== 1) return;
+    if (m.listening) {
+      m.ignoreMockTranscript = true;
+      try { m.recognition.stop(); } catch (_) { /* ignore */ }
+      m.listening = false;
+      setMockMicButton(false);
+      updateMockMicStatus('Voice input ruk gaya. Mic phir dabao ya neeche type karke likho.');
+      return;
+    }
+    if (!m.recognition) initMockSpeech();
+    if (!m.recognition) {
+      updateMockMicStatus("Voice input is browser mein supported nahi hai — neeche type karke answer do.");
+      return;
+    }
+    updateMockMicStatus('Mic on ho raha hai…');
+    try {
+      m.recognition.start();
+    } catch (_) {
+      updateMockMicStatus('Mic already start ho raha hai — ek second ruko ya neeche type karo.');
+    }
+  }
+
+  /* ----- Mock rendering ----- */
+
+  function mockIntroHtml() {
+    var exam = state.exam;
+    var plan = mockPlanFor(exam);
+    var cfg = EXAM_DATA[exam];
+    var scoreWord = exam === 'ielts' ? 'band' : 'score';
+    return '<div class="mock-intro">' +
+      '<p class="mock-exam-tag">' + esc(cfg.label) + ' · ' + esc(plan.title) + '</p>' +
+      '<div class="mock-format">' +
+        '<div class="mock-format-card"><span class="mock-format-icon" aria-hidden="true">✍️</span><div>' +
+          '<strong>Section 1 · Writing</strong><p>' + esc(plan.writing.label) + '</p>' +
+          '<span class="mock-format-time">⏱️ ' + esc(plan.writing.timeLabel) + ' · ' + esc(plan.writing.guide) + '</span>' +
+        '</div></div>' +
+        '<div class="mock-format-card"><span class="mock-format-icon" aria-hidden="true">🎤</span><div>' +
+          '<strong>Section 2 · Speaking</strong><p>' + esc(plan.speaking.label) + '</p>' +
+          '<span class="mock-format-time">⏱️ ' + esc(plan.speaking.timeLabel) + ' · ' + esc(plan.speaking.guide) + '</span>' +
+        '</div></div>' +
+      '</div>' +
+      '<ul class="mock-rules">' +
+        '<li>⏰ Har section ka apna timer hai. Time khatam hote hi answer apne aap submit ho jayega.</li>' +
+        '<li>📝 Writing type karke do; Speaking mic se bol sakte ho ya type kar sakte ho.</li>' +
+        '<li>📊 End mein report card: estimated ' + esc(scoreWord) + ', strong points, weak points aur agle 7 din ka plan.</li>' +
+      '</ul>' +
+      '<button type="button" class="btn btn-primary" id="mock-start">▶ Mock test shuru karo</button>' +
+    '</div>';
+  }
+
+  function mockTimerHtml() {
+    var m = state.mock;
+    var total = m.stepSeconds * 1000;
+    var pct = total > 0 ? Math.max(0, Math.min(100, (m.remainingMs / total) * 100)) : 100;
+    return '<div class="mock-top">' +
+        '<span class="question-tag">Section ' + (m.step + 1) + ' of 2 · ' + (m.step === 0 ? 'Writing' : 'Speaking') + '</span>' +
+        '<div class="mock-timer" id="mock-timer" role="timer" aria-label="Time remaining"><span aria-hidden="true">⏱️</span> <span class="mock-timer-label">Time bacha:</span> <strong id="mock-timer-text">' + esc(formatMockTime(m.remainingMs)) + '</strong></div>' +
+      '</div>' +
+      '<div class="mock-timer-track" aria-hidden="true"><div class="mock-timer-bar" id="mock-timer-bar" style="width:' + pct.toFixed(1) + '%"></div></div>';
+  }
+
+  function mockStepHtml() {
+    var m = state.mock;
+    var exam = state.exam;
+    var plan = mockPlanFor(exam);
+    var isWriting = m.step === 0;
+    var skill = isWriting ? 'writing' : 'speaking';
+    var fallback = isWriting ? plan.writing : plan.speaking;
+    var q = m.questions && m.questions[skill] ? m.questions[skill] : { label: fallback.label, prompt: '' };
+    var guide = fallback.guide;
+    var count = countWords(m.answers[skill] || '');
+    var html = mockTimerHtml();
+
+    if (m.notice) html += '<div class="mock-notice" id="mock-notice" role="status">' + esc(m.notice) + '</div>';
+
+    html += '<div class="question-card">' +
+        '<div class="question-head"><span class="question-tag">' + esc(q.label || 'Practice question') + '</span>' +
+        '<span class="meta">' + (isWriting ? 'Typed answer' : 'Voice or typed') + '</span></div>' +
+        '<p class="question-text" id="mock-question">' + esc(q.prompt || '') + '</p>' +
+      '</div>' +
+      '<div class="field">' +
+        '<div class="label-row"><label for="mock-answer">Your ' + (isWriting ? 'writing' : 'speaking') + ' answer</label>' +
+        '<span class="meta"><span id="mock-count">' + count + (count === 1 ? ' word' : ' words') + '</span> · ' + esc(guide) + '</span></div>';
+
+    if (!isWriting) {
+      var srAvailable = !!mockSpeechRecognitionCtor();
+      html += '<div class="mic-row">' +
+        (srAvailable ? '<button type="button" class="btn btn-mic" id="mock-mic" aria-pressed="false">🎤 Speak</button>' : '') +
+        '<span class="mic-status" id="mock-mic-status" role="status">' +
+          (srAvailable ? 'Mic dabao aur bolo, ya neeche type karo.' : "Voice input is browser mein supported nahi hai — neeche type karke answer do.") +
+        '</span></div>';
+    }
+
+    html += '<textarea id="mock-answer" rows="' + (isWriting ? '10' : '6') + '" maxlength="' + (isWriting ? '8000' : '6000') + '" placeholder="' +
+        esc(isWriting ? 'Type your answer here…' : 'Speak and your words will appear here, or type your answer…') + '">' +
+        esc(m.answers[skill] || '') + '</textarea>' +
+      '</div>' +
+      '<p class="form-error mock-error" id="mock-error" role="alert" hidden></p>' +
+      '<button type="button" class="btn btn-primary" id="mock-submit">' +
+        (isWriting ? '✅ Submit writing & next section →' : '✅ Submit speaking & see report card →') +
+      '</button>' +
+      '<p class="mock-timer-note">⏰ Time khatam hote hi aapka answer apne aap submit ho jayega' + (isWriting ? '' : ' aur test khatam ho jayega') + '.</p>';
+    return html;
+  }
+
+  function mockReportHtml() {
+    var m = state.mock;
+    var exam = state.exam;
+    var r = m.report || {};
+    var isIelts = exam === 'ielts';
+    var scoreWord = isIelts ? 'band' : 'score';
+    var strong = Array.isArray(r.strong_points) ? r.strong_points : [];
+    var weak = Array.isArray(r.weak_points) ? r.weak_points : [];
+    var plan = Array.isArray(r.plan_7_days) ? r.plan_7_days : [];
+    var tips = Array.isArray(r.tips) ? r.tips : [];
+
+    var html = '<div class="result-head mock-report-head">' +
+      '<div class="score-badge"><span class="score-label">Estimated ' + scoreWord + '</span><span class="score-value">' + esc(r.overall || '—') + '</span></div>' +
+      '<div class="result-head-text"><p class="hinglish-tag">Mock Test Report Card</p><p class="result-summary">' + esc(r.summary || '') + '</p></div>' +
+      '</div>';
+
+    html += '<div class="mock-parts">' +
+      ['writing', 'speaking'].map(function (skill) {
+        var res = m[skill + 'Result'];
+        var q = m.questions && m.questions[skill];
+        var name = skill === 'writing' ? 'Writing' : 'Speaking';
+        var head = '<span class="mock-part-tag">' + esc(name) + (q && q.label ? ' · ' + esc(q.label) : '') + '</span>';
+        if (res) {
+          return '<div class="mock-part">' + head + '<strong>' + esc(res.overall || '—') + '</strong>' +
+            '<small>Estimated ' + scoreWord + (m.wordCounts[skill] ? ' · ' + m.wordCounts[skill] + ' words' : '') + '</small></div>';
+        }
+        return '<div class="mock-part skipped">' + head + '<strong>Skipped</strong><small>Not attempted — score nahi diya</small></div>';
+      }).join('') +
+    '</div>';
+
+    var skippedNames = [];
+    if (!m.writingResult) skippedNames.push('Writing');
+    if (!m.speakingResult) skippedNames.push('Speaking');
+    if (skippedNames.length) {
+      html += '<p class="mock-skip-note">ℹ️ ' + esc(skippedNames.join(' aur ')) + ' section attempt nahi hua, isliye overall estimate sirf answered section par based hai.</p>';
+    }
+
+    if (strong.length || weak.length) {
+      html += '<div class="feedback-grid mock-swot">';
+      if (strong.length) html += '<div class="feedback-box good"><h4>💪 Strong points</h4>' + listHtml(strong) + '</div>';
+      if (weak.length) html += '<div class="feedback-box improve"><h4>🎯 Weak points</h4>' + listHtml(weak) + '</div>';
+      html += '</div>';
+    }
+
+    if (plan.length) {
+      html += '<div class="plan-block mock-plan-block"><h4>🗓️ Agle 7 din ka plan</h4><div class="day-grid mock-plan">' +
+        plan.map(function (d, i) {
+          return '<div class="day-card mock-day"><h5>' + esc(d.day || ('Day ' + (i + 1))) + '</h5>' +
+            '<p class="day-focus">' + esc(d.focus || '') + '</p>' + listHtml(d.tasks) + '</div>';
+        }).join('') +
+      '</div></div>';
+    }
+
+    if (tips.length) {
+      html += '<div class="tip-box"><h4>💡 Quick tips</h4>' + listHtml(tips) + '</div>';
+    }
+
+    html += '<p class="mock-disclaimer">Ye estimate hai, official score nahi. Har din thoda practice karke apna score improve karo.</p>' +
+      '<button type="button" class="btn btn-primary" id="mock-restart">🔄 Dobara mock test do</button>';
+    return html;
+  }
+
+  function renderMock() {
+    var body = $('#mock-body');
+    if (!body) return;
+    var m = state.mock;
+    var html = '';
+
+    if (m.phase === 'idle') {
+      html = mockIntroHtml();
+    } else if (m.phase === 'loading_questions') {
+      html = '<div class="loading-box" role="status"><span class="spinner" aria-hidden="true"></span><span>Aapke mock test ke sawaal ban rahe hain… (thoda time lag sakta hai)</span></div>';
+    } else if (m.phase === 'questions_error' || m.phase === 'eval_error' || m.phase === 'report_error') {
+      var msg;
+      var retryId;
+      var extraBtn = '';
+      if (m.phase === 'questions_error') {
+        msg = 'Mock test ke sawaal load nahi hue: ' + (m.error || 'Something went wrong.');
+        retryId = 'mock-retry-questions';
+      } else if (m.phase === 'eval_error') {
+        var evalStepName = m.evaluatingStep === 'writing' ? 'Writing' : 'Speaking';
+        msg = evalStepName + ' ka answer check nahi hua: ' + (m.error || 'Something went wrong.');
+        retryId = 'mock-retry-eval';
+        extraBtn = '<button type="button" class="btn btn-secondary" id="mock-skip-eval">Skip karke aage badho →</button>';
+      } else {
+        msg = 'Report card load nahi hua: ' + (m.error || 'Something went wrong.');
+        retryId = 'mock-retry-report';
+        extraBtn = '<button type="button" class="btn btn-secondary" id="mock-restart">🔄 Naya mock test shuru karo</button>';
+      }
+      html = '<div class="alert error" role="alert">' + esc(msg) + '</div>' +
+        '<div class="mock-error-actions">' +
+          '<button type="button" class="btn btn-primary" id="' + retryId + '">🔄 Try again</button>' +
+          extraBtn +
+        '</div>';
+    } else if (m.phase === 'running') {
+      html = mockStepHtml();
+    } else if (m.phase === 'evaluating') {
+      var loadingStepName = m.evaluatingStep === 'writing' ? 'Writing' : 'Speaking';
+      var nextNote = m.evaluatingStep === 'writing' ? 'Iske baad Speaking section aayega.' : 'Iske baad report card banega.';
+      html = '<div class="loading-box" role="status"><span class="spinner" aria-hidden="true"></span><span>' + loadingStepName + ' ka answer check ho raha hai… ' + nextNote + '</span></div>';
+    } else if (m.phase === 'report_loading') {
+      html = '<div class="loading-box" role="status"><span class="spinner" aria-hidden="true"></span><span>Report card ban raha hai — score, strong points, weak points aur 7 din ka plan…</span></div>';
+    } else if (m.phase === 'report') {
+      html = mockReportHtml();
+    } else if (m.phase === 'no_result') {
+      html = '<div class="alert error" role="alert">Dono sections skip ho gaye kyunki time khatam hone tak koi answer nahi mila, isliye report card nahi ban paya. Ek baar phir try karo aur answer zaroor likho ya bolo!</div>' +
+        '<button type="button" class="btn btn-primary" id="mock-restart">▶ Naya mock test shuru karo</button>';
+    } else {
+      html = mockIntroHtml();
+    }
+    body.innerHTML = html;
+  }
+
+  /* ----- Mock flow ----- */
+
+  function startMockTest() {
+    var exam = state.exam;
+    resetMockTest();
+    var m = state.mock;
+    m.exam = exam;
+    m.phase = 'loading_questions';
+    m.notice = '';
+    renderMock();
+    var seq = m.seq;
+
+    callAI({ section: 'mock_questions', exam: exam }).then(function (result) {
+      if (state.mock !== m || m.seq !== seq) return;
+      var w = result && result.writing;
+      var s = result && result.speaking;
+      if (!w || !s || !String(w.prompt || '').trim() || !String(s.prompt || '').trim()) {
+        throw new Error('AI ne mock test ke sawaal nahi bheje. Please try again.');
+      }
+      m.questions = {
+        writing: { task: String(w.task || ''), label: String(w.label || ''), prompt: String(w.prompt).trim() },
+        speaking: { task: String(s.task || ''), label: String(s.label || ''), prompt: String(s.prompt).trim() }
+      };
+      m.step = 0;
+      startMockStep();
+    }).catch(function (err) {
+      if (state.mock !== m || m.seq !== seq) return;
+      m.phase = 'questions_error';
+      m.error = (err && err.message) ? err.message : 'Something went wrong.';
+      renderMock();
+    });
+  }
+
+  function startMockStep() {
+    var m = state.mock;
+    clearMockTimer();
+    stopMockListening();
+    m.phase = 'running';
+    m.error = '';
+    m.stepSeconds = mockStepSeconds(m.exam || state.exam, m.step);
+    m.remainingMs = m.stepSeconds * 1000;
+    m.endsAt = Date.now() + m.remainingMs;
+    renderMock();
+    startMockTimer();
+  }
+
+  function advanceAfterMockStep(step, auto) {
+    var m = state.mock;
+    if (step === 'writing') {
+      m.step = 1;
+      if (auto) {
+        m.notice = m.skipped.writing
+          ? '⏰ Writing ka time khatam ho gaya aur answer nahi mila — ye section skip ho gaya. Ab Speaking section aata hai.'
+          : '⏰ Writing ka time khatam — aapka answer apne aap submit ho gaya. Ab Speaking section aata hai.';
+      } else {
+        m.notice = '';
+      }
+      startMockStep();
+      return;
+    }
+    m.notice = '';
+    if (!m.writingResult && !m.speakingResult) {
+      m.phase = 'no_result';
+      m.error = '';
+      renderMock();
+      return;
+    }
+    runMockReport();
+  }
+
+  function runMockEvaluation(step, answer, auto) {
+    var m = state.mock;
+    var seq = m.seq;
+    var skill = step === 'speaking' ? 'speaking' : 'writing';
+    m.evaluatingStep = skill;
+    m.autoTriggered = !!auto;
+    m.phase = 'evaluating';
+    m.error = '';
+    renderMock();
+    var payload = {
+      section: skill,
+      exam: m.exam,
+      task: m.questions[skill].task,
+      prompt: m.questions[skill].prompt,
+      answer: answer
+    };
+    callAI(payload).then(function (result) {
+      if (state.mock !== m || m.seq !== seq) return;
+      m[skill + 'Result'] = result;
+      m.skipped[skill] = false;
+      recordPractice();
+      advanceAfterMockStep(skill, auto);
+    }).catch(function (err) {
+      if (state.mock !== m || m.seq !== seq) return;
+      m.phase = 'eval_error';
+      m.evaluatingStep = skill;
+      m.error = (err && err.message) ? err.message : 'Something went wrong.';
+      renderMock();
+    });
+  }
+
+  function submitMockStep(auto) {
+    var m = state.mock;
+    if (m.phase !== 'running') return;
+    var step = m.step === 0 ? 'writing' : 'speaking';
+    var ta = $('#mock-answer');
+    if (ta) m.answers[step] = ta.value;
+    var answer = String(m.answers[step] || '').trim();
+    var words = countWords(answer);
+    var minWords = step === 'writing' ? 10 : 3;
+    var tooLong = step === 'writing' && words > 900;
+
+    if ($('#mock-error')) setError($('#mock-error'), '');
+
+    if (!auto) {
+      if (words < minWords) {
+        setError($('#mock-error'), step === 'writing'
+          ? 'Writing ka answer khali ya bohat chhota hai. Kam se kam 10 words likho, phir submit karo.'
+          : 'Speaking ka answer khali ya bohat chhota hai. Kam se kam 3 words bolo ya type karo, phir submit karo.');
+        if (ta) ta.focus();
+        return;
+      }
+      if (tooLong) {
+        setError($('#mock-error'), 'Writing answer 900 words se lamba hai. Thoda chhota karke submit karo.');
+        if (ta) ta.focus();
+        return;
+      }
+    }
+
+    stopMockListening();
+    clearMockTimer();
+    m.answers[step] = answer;
+    m.wordCounts[step] = words;
+
+    if (words < minWords || tooLong) {
+      m.skipped[step] = true;
+      m[step + 'Result'] = null;
+      advanceAfterMockStep(step, true);
+      return;
+    }
+    runMockEvaluation(step, answer, auto);
+  }
+
+  function skipMockAfterError() {
+    var m = state.mock;
+    if (m.phase !== 'eval_error') return;
+    var step = m.evaluatingStep === 'speaking' ? 'speaking' : 'writing';
+    m.skipped[step] = true;
+    m[step + 'Result'] = null;
+    advanceAfterMockStep(step, false);
+  }
+
+  function retryMockEvaluation() {
+    var m = state.mock;
+    if (m.phase !== 'eval_error') return;
+    var step = m.evaluatingStep === 'speaking' ? 'speaking' : 'writing';
+    var answer = String(m.answers[step] || '').trim();
+    var words = countWords(answer);
+    if (words < (step === 'writing' ? 10 : 3) || (step === 'writing' && words > 900)) {
+      skipMockAfterError();
+      return;
+    }
+    runMockEvaluation(step, answer, m.autoTriggered);
+  }
+
+  function mockPartPayload(skill) {
+    var m = state.mock;
+    var q = m.questions && m.questions[skill] ? m.questions[skill] : {};
+    var fb = m[skill + 'Result'];
+    return {
+      skill: skill,
+      task: q.task || '',
+      taskLabel: q.label || '',
+      prompt: q.prompt || '',
+      answered: !!fb,
+      skipped: !fb,
+      words: m.wordCounts[skill] || 0,
+      feedback: fb ? {
+        overall: fb.overall || '',
+        summary: fb.summary || '',
+        criteria: (Array.isArray(fb.criteria) ? fb.criteria : []).map(function (c) {
+          return { name: c.name || '', score: c.score || '', feedback: c.feedback || '' };
+        }),
+        strengths: Array.isArray(fb.strengths) ? fb.strengths : [],
+        improvements: Array.isArray(fb.improvements) ? fb.improvements : [],
+        tip: (skill === 'writing' ? fb.rewrite_tip : fb.model_answer) || ''
+      } : null
+    };
+  }
+
+  function runMockReport() {
+    var m = state.mock;
+    var seq = m.seq;
+    clearMockTimer();
+    stopMockListening();
+    m.phase = 'report_loading';
+    m.error = '';
+    renderMock();
+    var payload = {
+      section: 'mock_report',
+      exam: m.exam,
+      parts: {
+        writing: mockPartPayload('writing'),
+        speaking: mockPartPayload('speaking')
+      }
+    };
+    callAI(payload).then(function (result) {
+      if (state.mock !== m || m.seq !== seq) return;
+      m.report = result;
+      m.phase = 'report';
+      renderMock();
+    }).catch(function (err) {
+      if (state.mock !== m || m.seq !== seq) return;
+      m.phase = 'report_error';
+      m.error = (err && err.message) ? err.message : 'Something went wrong.';
+      renderMock();
+    });
+  }
+
+  function updateMockCount() {
+    var m = state.mock;
+    var el = $('#mock-count');
+    var ta = $('#mock-answer');
+    if (!el || !ta) return;
+    var words = countWords(ta.value);
+    el.textContent = words + (words === 1 ? ' word' : ' words');
+    if (m.phase === 'running') m.answers[m.step === 0 ? 'writing' : 'speaking'] = ta.value;
+  }
+
+  function handleMockClick(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    if (btn.id === 'mock-start' || btn.id === 'mock-restart' || btn.id === 'mock-retry-questions') {
+      startMockTest();
+    } else if (btn.id === 'mock-submit') {
+      submitMockStep(false);
+    } else if (btn.id === 'mock-mic') {
+      toggleMockMic();
+    } else if (btn.id === 'mock-retry-eval') {
+      retryMockEvaluation();
+    } else if (btn.id === 'mock-skip-eval') {
+      skipMockAfterError();
+    } else if (btn.id === 'mock-retry-report') {
+      runMockReport();
+    }
+  }
+
+  function handleMockInput(e) {
+    if (!e.target || e.target.id !== 'mock-answer') return;
+    updateMockCount();
+    if ($('#mock-error')) setError($('#mock-error'), '');
+  }
+
+  function initMock() {
+    var panel = $('#panel-mock');
+    if (!panel) return;
+    panel.addEventListener('click', handleMockClick);
+    panel.addEventListener('input', handleMockInput);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1393,6 +2131,11 @@
     );
     clearPlannerFeedback();
 
+    // Mock Test resets to a fresh intro for the selected exam
+    resetMockTest();
+    state.mock.exam = exam;
+    renderMock();
+
     // Home dashboard
     loadDailyChallenge();
   }
@@ -1402,8 +2145,10 @@
     initTabs();
     initWriting();
     initSpeaking();
+    initMock();
     initPlanner();
     initFeedbackTools();
+    initRetryButtons();
     initDashboard();
 
     $$('.exam-btn').forEach(function (btn) {
@@ -1411,6 +2156,7 @@
         var exam = btn.dataset.exam;
         if (exam === state.exam) return;
         if (!confirmReplaceWritingQuestion()) return;
+        if (!confirmLeaveMockTest()) return;
         setExam(exam);
       });
     });

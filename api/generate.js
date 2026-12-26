@@ -4,7 +4,8 @@
  * BandBuddy AI — serverless AI proxy (Vercel Node.js function).
  *
  *   POST /api/generate
- *   Body: { section: 'writing' | 'speaking' | 'planner' | 'question' | 'challenge' | 'hinglish', exam: 'ielts' | 'pte', ... }
+ *   Body: { section: 'writing' | 'speaking' | 'planner' | 'question' | 'challenge'
+ *           | 'hinglish' | 'mock_questions' | 'mock_report', exam: 'ielts' | 'pte', ... }
  *
  * The Groq API key and model name stay on the server:
  *   GROQ_API_KEY  — required
@@ -38,6 +39,17 @@ const SPEAKING_TASKS = {
   pte: {
     read_aloud: 'Read Aloud',
     short_answer: 'Answer Short Question'
+  }
+};
+
+const MOCK_TASKS = {
+  ielts: {
+    writing: { task: 'task2', label: WRITING_TASKS.ielts.task2.label },
+    speaking: { task: 'part2', label: SPEAKING_TASKS.ielts.part2 }
+  },
+  pte: {
+    writing: { task: 'we', label: WRITING_TASKS.pte.we.label },
+    speaking: { task: 'read_aloud', label: SPEAKING_TASKS.pte.read_aloud }
   }
 };
 
@@ -592,6 +604,115 @@ function buildHinglish(exam, body) {
   return { system, user, maxTokens: 2400, temperature: 0.4 };
 }
 
+function buildMockQuestions(exam) {
+  const examName = EXAMS[exam];
+  const meta = MOCK_TASKS[exam];
+  const domain = TOPIC_DOMAINS[Math.floor(Math.random() * TOPIC_DOMAINS.length)];
+
+  const system = [
+    `You are BandBuddy AI, a ${examName} teacher who writes fresh, original mini mock tests.`,
+    `Create exactly TWO brand-new practice questions for a ${examName} mini mock test: ONE Writing question and ONE Speaking question.`,
+    'Rules:',
+    '- The wording and topics must be original. Never copy real past exam questions or well-known published practice questions, and never claim a question is a real or past exam question.',
+    `- Writing question (${meta.writing.label}):`,
+    ...writingQuestionRules(exam, meta.writing.task).map((r) => '  - ' + r),
+    `- Speaking question (${meta.speaking.label}):`,
+    ...speakingChallengeRules(exam, meta.speaking.task).map((r) => '  - ' + r),
+    '- The writing question and the speaking question must be on different topics.',
+    '- Reply with ONE valid JSON object and nothing else (no markdown, no code fences): {"writing": string, "speaking": string}',
+    '- Put the complete writing question in "writing" and the complete speaking task in "speaking". Use \\n for line breaks. Plain text only: no markdown, no bold, no asterisks, no bullet symbols other than plain "-" or numbered lines.'
+  ].join('\n');
+
+  const user = [
+    `Exam: ${examName}`,
+    `Writing question: ${meta.writing.label}`,
+    `Speaking question: ${meta.speaking.label}`,
+    `For variety, you may anchor the questions in contexts related to: ${domain}.`,
+    '',
+    'Create the two mock test questions now and return the JSON.'
+  ].join('\n');
+
+  return { system, user, maxTokens: 3200, temperature: 0.8, meta };
+}
+
+function mockPartInput(raw, skill) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const fb = src.feedback && typeof src.feedback === 'object' && !Array.isArray(src.feedback) ? src.feedback : null;
+  const answered = !!src.answered && !!fb;
+  const criteria = answered && Array.isArray(fb.criteria)
+    ? fb.criteria
+        .map((c) => ({
+          name: line(c && c.name, 60),
+          score: line(c && c.score, 24),
+          feedback: line(c && c.feedback, 420)
+        }))
+        .filter((c) => c.name || c.feedback)
+        .slice(0, 6)
+    : [];
+
+  return {
+    skill,
+    task: line(src.task, 24),
+    taskLabel: line(src.taskLabel, 80),
+    prompt: text(src.prompt, 700),
+    answered,
+    skipped: !answered,
+    words: Math.max(0, Math.floor(Number(src.words) || 0)),
+    feedback: answered
+      ? {
+          overall: line(fb.overall, 16),
+          summary: line(fb.summary, 600),
+          criteria,
+          strengths: stringList(fb.strengths, 5, 240),
+          improvements: stringList(fb.improvements, 6, 300),
+          tip: line(fb.tip, 700)
+        }
+      : null
+  };
+}
+
+function buildMockReport(exam, body) {
+  const examName = EXAMS[exam];
+  const partsRaw = body.parts && typeof body.parts === 'object' && !Array.isArray(body.parts) ? body.parts : {};
+  const writing = mockPartInput(partsRaw.writing, 'writing');
+  const speaking = mockPartInput(partsRaw.speaking, 'speaking');
+  if (!writing.answered && !speaking.answered) {
+    return { error: 'Answer at least one mock test section before asking for a report card.' };
+  }
+
+  const overallRule = exam === 'ielts'
+    ? 'estimated IELTS band 0-9 for this Writing + Speaking mock test (half bands allowed, e.g. "6.5"). If both sections were answered, average their scores with sensible examiner judgement and round to the nearest half band. If one section was skipped, base the estimate ONLY on the answered section and say clearly in "summary" that one section was not attempted.'
+    : 'estimated PTE-style overall score 10-90 for this Writing + Speaking mock test (e.g. "62"). If both sections were answered, average their scores with sensible examiner judgement. If one section was skipped, base the estimate ONLY on the answered section and say clearly in "summary" that one section was not attempted.';
+
+  const system = [
+    `You are BandBuddy AI, a friendly and honest ${examName} examiner building a final mock-test report card.`,
+    `A student completed a ${examName} mini mock test: one Writing question and one Speaking question, each under a timer.`,
+    'You receive the section feedback already given to the student as JSON. A part marked "answered": false and "skipped": true means the student ran out of time and did not attempt it.',
+    'Use ONLY the given feedback. Do not invent a score for a skipped section and do not contradict the section feedback of answered parts.',
+    'You are not an official examiner: the overall result is an estimate only.',
+    'Reply with ONE valid JSON object and nothing else (no markdown, no code fences).',
+    'JSON shape: {"overall": string, "summary": string, "strong_points": [string], "weak_points": [string], "plan_7_days": [{"day": string, "focus": string, "tasks": [string]}], "tips": [string]}',
+    'Rules:',
+    `- "overall": ${overallRule}`,
+    '- "summary": 2-3 sentences. Mention the estimated score, the main reason for it, and if a section was skipped, say that it was not attempted.',
+    '- "strong_points": 3-5 short, specific, encouraging points grounded in the strengths and good criteria of the answered section(s). If only one section was answered, give 2-4 points based on it.',
+    '- "weak_points": 3-5 short, specific, practical points grounded in the improvements and weaker criteria of the answered section(s). If a section was skipped, include that the skipped section needs practice. Be honest but kind.',
+    '- "plan_7_days": EXACTLY 7 items with "day" set to "Day 1", "Day 2", ... "Day 7" in order. Each "focus" is one short line. Each "tasks" array has 2-3 concrete tasks that take 20-60 minutes and use real ' + examName + ' practice (Writing, Speaking and, where useful, vocabulary, grammar or listening/reading), prioritising this student\'s weak points. If a section was skipped, include practice for it in the first days.',
+    '- "tips": 2-3 short, practical exam-day tips.',
+    '- Plain text only inside JSON values: no markdown, no bullet symbols, no line breaks.'
+  ].join('\n');
+
+  const user = [
+    `Exam: ${examName}`,
+    'Mock test section feedback (JSON):',
+    JSON.stringify({ parts: [writing, speaking] }, null, 2),
+    '',
+    'Build the final report card now and return the JSON.'
+  ].join('\n');
+
+  return { system, user, maxTokens: 2600, temperature: 0.45 };
+}
+
 /* ------------------------------------------------------------------ */
 /* Groq call                                                           */
 /* ------------------------------------------------------------------ */
@@ -773,6 +894,38 @@ function normalizeHinglish(raw) {
   };
 }
 
+function normalizeMockQuestions(raw, meta) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const writingRaw = src.writing && typeof src.writing === 'object' ? (src.writing.prompt || src.writing.question) : src.writing;
+  const speakingRaw = src.speaking && typeof src.speaking === 'object' ? (src.speaking.prompt || src.speaking.question) : src.speaking;
+  return {
+    writing: { task: meta.writing.task, label: meta.writing.label, prompt: text(writingRaw, 3500) },
+    speaking: { task: meta.speaking.task, label: meta.speaking.label, prompt: text(speakingRaw, 1500) }
+  };
+}
+
+function normalizeMockReport(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const plan = Array.isArray(src.plan_7_days)
+    ? src.plan_7_days
+        .map((d, i) => ({
+          day: line(d && d.day, 24) || `Day ${i + 1}`,
+          focus: line(d && d.focus, 160),
+          tasks: stringList(d && d.tasks, 4, 220)
+        }))
+        .filter((d) => d.focus || d.tasks.length)
+        .slice(0, 7)
+    : [];
+  return {
+    overall: line(src.overall, 16) || '—',
+    summary: line(src.summary, 900),
+    strong_points: stringList(src.strong_points, 5, 320),
+    weak_points: stringList(src.weak_points, 5, 320),
+    plan_7_days: plan,
+    tips: stringList(src.tips, 4, 280)
+  };
+}
+
 function normalizeResult(section, raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
 
@@ -861,8 +1014,8 @@ module.exports = async function handler(req, res) {
   const section = line(body.section, 20).toLowerCase();
   const exam = line(body.exam, 10).toLowerCase();
 
-  if (!['writing', 'speaking', 'planner', 'question', 'challenge', 'hinglish'].includes(section)) {
-    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking, planner, question, challenge or hinglish.' });
+  if (!['writing', 'speaking', 'planner', 'question', 'challenge', 'hinglish', 'mock_questions', 'mock_report'].includes(section)) {
+    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking, planner, question, challenge, hinglish, mock_questions or mock_report.' });
   }
   if (!EXAMS[exam]) {
     return sendJson(res, 400, { error: 'Choose a valid exam: IELTS or PTE.' });
@@ -875,6 +1028,8 @@ module.exports = async function handler(req, res) {
     else if (section === 'question') built = buildQuestion(exam, body);
     else if (section === 'challenge') built = buildChallenge(exam, body);
     else if (section === 'hinglish') built = buildHinglish(exam, body);
+    else if (section === 'mock_questions') built = buildMockQuestions(exam);
+    else if (section === 'mock_report') built = buildMockReport(exam, body);
     else built = buildPlanner(exam, body);
   } catch (err) {
     console.error('[api/generate] prompt build error:', err);
@@ -898,6 +1053,35 @@ module.exports = async function handler(req, res) {
       const result = normalizeHinglish(rawResult);
       if (!result.summary && !result.criteria.length && !result.strengths.length && !result.improvements.length && !result.tip) {
         throw httpError(502, 'The AI did not return a Hinglish explanation. Please try again.');
+      }
+      return sendJson(res, 200, { section, exam, result });
+    }
+
+    if (section === 'mock_questions') {
+      const result = normalizeMockQuestions(rawResult, built.meta);
+      if (result.writing.prompt.length < 10 || result.speaking.prompt.length < 5) {
+        throw httpError(502, 'The AI did not return complete mock test questions. Please try again.');
+      }
+      return sendJson(res, 200, { section, exam, result });
+    }
+
+    if (section === 'mock_report') {
+      const result = normalizeMockReport(rawResult);
+      if (!result.plan_7_days.length) {
+        throw httpError(502, 'The AI did not return a complete report card. Please try again.');
+      }
+      // Always give a clean, full 7-day plan ("Day 1" ... "Day 7"), filling any missing days.
+      result.plan_7_days.forEach((d, i) => { d.day = `Day ${i + 1}`; });
+      while (result.plan_7_days.length < 7) {
+        const n = result.plan_7_days.length + 1;
+        result.plan_7_days.push({
+          day: `Day ${n}`,
+          focus: 'Revision and mixed practice',
+          tasks: [
+            'Revise your notes and saved Word Coach words (20 minutes).',
+            'Do one timed Writing or Speaking task and review the feedback.'
+          ]
+        });
       }
       return sendJson(res, 200, { section, exam, result });
     }
