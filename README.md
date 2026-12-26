@@ -52,7 +52,7 @@ Groq API  ──►  JSON result  ──►  normalised & returned to browser
 | Variable       | Required | Description                                              |
 | -------------- | -------- | -------------------------------------------------------- |
 | `GROQ_API_KEY` | Yes      | API key from <https://console.groq.com/keys>             |
-| `GROQ_MODEL`   | No       | Groq model ID. Defaults to `llama-3.3-70b-versatile`.    |
+| `GROQ_MODEL`   | Yes      | Groq model ID, e.g. `openai/gpt-oss-120b`. The model name is read only from this variable. |
 
 For local development, copy `.env.example` to `.env` and fill in your key. `.env` is listed in `.gitignore` and must never be committed.
 
@@ -73,7 +73,7 @@ vercel dev                # then open http://localhost:3000
 2. In [Vercel](https://vercel.com/new), import the repository (no build step or framework preset needed).
 3. In **Project → Settings → Environment Variables**, add:
    - `GROQ_API_KEY` = your Groq key
-   - `GROQ_MODEL` = e.g. `llama-3.3-70b-versatile` (optional)
+   - `GROQ_MODEL` = `openai/gpt-oss-120b` (or another Groq model ID)
 4. Deploy. The static files are served from the root and `/api/generate` runs as a serverless function.
 
 ## Notes

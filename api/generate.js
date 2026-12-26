@@ -8,13 +8,12 @@
  *
  * The Groq API key and model name stay on the server:
  *   GROQ_API_KEY  — required
- *   GROQ_MODEL    — optional, defaults to llama-3.3-70b-versatile
+ *   GROQ_MODEL    — required, e.g. openai/gpt-oss-120b
  *
  * Nothing secret is ever sent to the browser.
  */
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
 const UPSTREAM_TIMEOUT_MS = 25000;
 
 const EXAMS = { ielts: 'IELTS', pte: 'PTE Academic' };
@@ -197,7 +196,7 @@ function buildWriting(exam, body) {
     'Evaluate this answer and return the JSON.'
   ].join('\n');
 
-  return { system, user, maxTokens: 1400, temperature: 0.3 };
+  return { system, user, maxTokens: 2000, temperature: 0.3 };
 }
 
 function buildSpeaking(exam, body) {
@@ -266,7 +265,7 @@ function buildSpeaking(exam, body) {
     'Evaluate this response and return the JSON.'
   ].join('\n');
 
-  return { system, user, maxTokens: 1300, temperature: 0.3 };
+  return { system, user, maxTokens: 1800, temperature: 0.3 };
 }
 
 function buildPlanner(exam, body) {
@@ -326,7 +325,7 @@ function buildPlanner(exam, body) {
     `Build the study plan now and return the JSON.`
   ].join('\n');
 
-  return { system, user, maxTokens: 2000, temperature: 0.5 };
+  return { system, user, maxTokens: 3000, temperature: 0.5 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -369,9 +368,12 @@ function callGroq(apiKey, payload, signal) {
 
 async function askGroq({ system, user, maxTokens, temperature }) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
-  const model = (process.env.GROQ_MODEL || '').trim() || DEFAULT_MODEL;
+  const model = (process.env.GROQ_MODEL || '').trim();
   if (!apiKey) {
     throw httpError(500, 'Server is not configured: GROQ_API_KEY is missing. Add it in your Vercel project environment variables.');
+  }
+  if (!model) {
+    throw httpError(500, 'Server is not configured: GROQ_MODEL is missing. Add it in your Vercel project environment variables (e.g. openai/gpt-oss-120b).');
   }
 
   const basePayload = {
