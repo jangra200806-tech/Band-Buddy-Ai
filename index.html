@@ -4,25 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="BandBuddy AI — practice tool for IELTS and PTE: AI writing feedback, speaking practice and a personal study planner.">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#4c1d95">
   <title>BandBuddy AI — IELTS &amp; PTE Practice Tool</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A7%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261226-theme">
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <span class="logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>
-          </svg>
-        </span>
-        <div>
+        <span class="mascot" aria-hidden="true">🤖</span>
+        <div class="brand-copy">
           <h1 class="brand-name">BandBuddy <span>AI</span></h1>
           <p class="brand-tag">IELTS &amp; PTE practice companion</p>
         </div>
       </div>
+      <span class="header-badge"><span aria-hidden="true">✨</span> AI Buddy</span>
     </div>
   </header>
 
@@ -98,10 +95,10 @@
     </section>
 
     <div class="tabs" role="tablist" aria-label="Practice sections">
-      <button type="button" class="tab active" id="tab-writing" role="tab" aria-selected="true" aria-controls="panel-writing" data-tab="writing">✍️ <span>Writing Check</span></button>
-      <button type="button" class="tab" id="tab-speaking" role="tab" aria-selected="false" aria-controls="panel-speaking" data-tab="speaking" tabindex="-1">🎤 <span>Speaking Practice</span></button>
-      <button type="button" class="tab" id="tab-mock" role="tab" aria-selected="false" aria-controls="panel-mock" data-tab="mock" tabindex="-1">⏱️ <span>Mock Test</span></button>
-      <button type="button" class="tab" id="tab-planner" role="tab" aria-selected="false" aria-controls="panel-planner" data-tab="planner" tabindex="-1">🗓️ <span>Study Planner</span></button>
+      <button type="button" class="tab active" id="tab-writing" role="tab" aria-selected="true" aria-controls="panel-writing" data-tab="writing"><span class="tab-icon" aria-hidden="true">✍️</span><span class="tab-label">Writing Check</span></button>
+      <button type="button" class="tab" id="tab-speaking" role="tab" aria-selected="false" aria-controls="panel-speaking" data-tab="speaking" tabindex="-1"><span class="tab-icon" aria-hidden="true">🎤</span><span class="tab-label">Speaking Practice</span></button>
+      <button type="button" class="tab" id="tab-mock" role="tab" aria-selected="false" aria-controls="panel-mock" data-tab="mock" tabindex="-1"><span class="tab-icon" aria-hidden="true">⏱️</span><span class="tab-label">Mock Test</span></button>
+      <button type="button" class="tab" id="tab-planner" role="tab" aria-selected="false" aria-controls="panel-planner" data-tab="planner" tabindex="-1"><span class="tab-icon" aria-hidden="true">🗓️</span><span class="tab-label">Study Planner</span></button>
     </div>
 
     <!-- ============ WRITING CHECK ============ -->
