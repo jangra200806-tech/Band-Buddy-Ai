@@ -190,6 +190,21 @@
     return t ? t.split(/\s+/).length : 0;
   }
 
+  function scoreRingPercent(score, exam) {
+    var n = parseFloat(String(score == null ? '' : score).replace(',', '.'));
+    if (!isFinite(n) || n <= 0) return 0;
+    var max = exam === 'ielts' ? 9 : 90;
+    return Math.max(0, Math.min(100, (n / max) * 100));
+  }
+
+  function scoreBadgeHtml(score, label, exam) {
+    var shown = score || '—';
+    var pct = scoreRingPercent(shown, exam);
+    return '<div class="score-badge score-ring" style="--ring-pct:' + pct.toFixed(1) + '" role="img" aria-label="' + esc(label + ': ' + shown) + '">' +
+      '<span class="score-ring-inner"><span class="score-value">' + esc(shown) + '</span>' +
+      '<span class="score-label">' + esc(label) + '</span></span></div>';
+  }
+
   function updateCount(inputSel, countSel) {
     var words = countWords($(inputSel).value);
     $(countSel).textContent = words + (words === 1 ? ' word' : ' words');
@@ -233,8 +248,7 @@
     var html = '';
 
     html += '<div class="result-head">' +
-      '<div class="score-badge"><span class="score-label">' + esc(scoreLabel) + '</span>' +
-      '<span class="score-value">' + esc(result.overall || '—') + '</span></div>' +
+      scoreBadgeHtml(result.overall, scoreLabel, exam) +
       '<p class="result-summary">' + esc(result.summary || '') + '</p>' +
       '</div>';
 
@@ -304,8 +318,7 @@
     var html = '';
 
     html += '<div class="result-head">' +
-      '<div class="score-badge"><span class="score-label">' + esc(scoreLabel) + '</span>' +
-      '<span class="score-value">' + esc(orig.overall || '—') + '</span></div>' +
+      scoreBadgeHtml(orig.overall, scoreLabel, exam) +
       '<div class="result-head-text"><p class="hinglish-tag">Aasaan Hinglish mein feedback</p>' +
       '<p class="result-summary">' + esc(hing.summary || orig.summary || '') + '</p></div>' +
       '</div>';
@@ -1731,7 +1744,7 @@
     var tips = Array.isArray(r.tips) ? r.tips : [];
 
     var html = '<div class="result-head mock-report-head">' +
-      '<div class="score-badge"><span class="score-label">Estimated ' + scoreWord + '</span><span class="score-value">' + esc(r.overall || '—') + '</span></div>' +
+      scoreBadgeHtml(r.overall, 'Estimated ' + scoreWord, exam) +
       '<div class="result-head-text"><p class="hinglish-tag">Mock Test Report Card</p><p class="result-summary">' + esc(r.summary || '') + '</p></div>' +
       '</div>';
 
@@ -2106,6 +2119,11 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    var examSwitch = $('.exam-switch');
+    if (examSwitch) {
+      examSwitch.classList.toggle('is-pte', exam === 'pte');
+      examSwitch.setAttribute('data-exam', exam);
+    }
 
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
@@ -2140,7 +2158,47 @@
     loadDailyChallenge();
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Theme switcher (design only, saved locally)                          */
+  /* ------------------------------------------------------------------ */
+
+  var THEME_KEY = 'bandbuddy_theme_v1';
+
+  function applyTheme(theme) {
+    var dark = theme === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var btn = $('#theme-toggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btn.setAttribute('aria-label', dark ? 'Light mode on karein' : 'Dark mode on karein');
+      btn.title = dark ? 'Light mode' : 'Dark mode';
+      var icon = btn.querySelector('.theme-icon');
+      if (icon) icon.textContent = dark ? '☀️' : '🌙';
+      var label = btn.querySelector('.theme-label');
+      if (label) label.textContent = dark ? 'Light' : 'Dark';
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0b1020' : '#5b21b6');
+  }
+
+  function initTheme() {
+    var saved = null;
+    try { saved = window.localStorage.getItem(THEME_KEY); } catch (e) {}
+    var theme = saved === 'dark' || saved === 'light'
+      ? saved
+      : (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+    applyTheme(theme);
+    var btn = $('#theme-toggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { window.localStorage.setItem(THEME_KEY, next); } catch (e) {}
+      applyTheme(next);
+    });
+  }
+
   function init() {
+    initTheme();
     initSpeech();
     initTabs();
     initWriting();
