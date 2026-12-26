@@ -4,7 +4,7 @@
  * BandBuddy AI — serverless AI proxy (Vercel Node.js function).
  *
  *   POST /api/generate
- *   Body: { section: 'writing' | 'speaking' | 'planner' | 'question', exam: 'ielts' | 'pte', ... }
+ *   Body: { section: 'writing' | 'speaking' | 'planner' | 'question' | 'challenge' | 'hinglish', exam: 'ielts' | 'pte', ... }
  *
  * The Groq API key and model name stay on the server:
  *   GROQ_API_KEY  — required
@@ -186,7 +186,7 @@ function buildWriting(exam, body) {
     "Estimate the candidate's level using official-style criteria and give specific, actionable feedback.",
     'You are not an official examiner: scores are estimates only.',
     'Reply with ONE valid JSON object and nothing else (no markdown, no code fences).',
-    'JSON shape: {"overall": string, "summary": string, "criteria": [{"name": string, "score": string, "feedback": string}], "strengths": [string], "improvements": [string], "rewrite_tip": string}',
+    'JSON shape: {"overall": string, "summary": string, "criteria": [{"name": string, "score": string, "feedback": string}], "strengths": [string], "improvements": [string], "rewrite_tip": string, "word_coach": [{"original": string, "better": string, "meaning": string, "example": string}]}',
     'Rules:',
     `- "overall": ${overallRule}.`,
     `- "criteria": ${criteria}`,
@@ -194,6 +194,7 @@ function buildWriting(exam, body) {
     '- "strengths": 2-3 short points about what works well.',
     "- \"improvements\": 2-4 short, concrete points, quoting or referencing the candidate's text where useful.",
     '- "rewrite_tip": one sentence from the answer rewritten in a stronger way, formatted as: Original: "..." -> Improved: "..."',
+    '- "word_coach": exactly 5 items. For each, pick a simple word or short phrase the candidate actually wrote in the answer ("original") and suggest a better, more precise or more natural word or phrase ("better"). Never repeat the same original word; "better" must be different from "original". "meaning" is a very short simple-English definition of the better word (5-14 words). "example" is one natural sentence using the better word. If the answer has fewer than 5 upgradeable words, add simple words a typical candidate would use for this task so there are always exactly 5 items.',
     `- The recommended length for this task is ${task.length}. Mention it briefly if the answer is far outside that range.`,
     '- Judge only what the candidate wrote; do not invent content. Be encouraging but honest.',
     '- Plain text inside JSON values only: no markdown, no bullet symbols, no line breaks.'
@@ -215,7 +216,7 @@ function buildWriting(exam, body) {
     'Evaluate this answer and return the JSON.'
   ].join('\n');
 
-  return { system, user, maxTokens: 2000, temperature: 0.3 };
+  return { system, user, maxTokens: 2600, temperature: 0.3 };
 }
 
 function buildSpeaking(exam, body) {
@@ -256,7 +257,7 @@ function buildSpeaking(exam, body) {
     'Estimate the level and give practical feedback. You cannot hear the audio, so never score pronunciation from the transcript.',
     'You are not an official examiner: scores are estimates only.',
     'Reply with ONE valid JSON object and nothing else (no markdown, no code fences).',
-    'JSON shape: {"overall": string, "summary": string, "criteria": [{"name": string, "score": string, "feedback": string}], "strengths": [string], "improvements": [string], "model_answer": string}',
+    'JSON shape: {"overall": string, "summary": string, "criteria": [{"name": string, "score": string, "feedback": string}], "strengths": [string], "improvements": [string], "model_answer": string, "word_coach": [{"original": string, "better": string, "meaning": string, "example": string}]}',
     'Rules:',
     `- "overall": ${overallRule}.`,
     `- "criteria": ${criteria}`,
@@ -264,6 +265,7 @@ function buildSpeaking(exam, body) {
     '- "strengths": 2-3 short points about what works well.',
     '- "improvements": 2-4 short, concrete points to speak more confidently and accurately.',
     `- ${modelRule}`,
+    '- "word_coach": exactly 5 items. For each, pick a simple word or short phrase the candidate actually said in the transcript ("original") and suggest a better, more precise or more natural word or phrase ("better"). Never repeat the same original word; "better" must be different from "original". "meaning" is a very short simple-English definition of the better word (5-14 words). "example" is one natural sentence using the better word. If the transcript has fewer than 5 upgradeable words, add simple words a typical candidate would use for this task so there are always exactly 5 items.',
     '- Judge only what the candidate said; do not invent content. Be encouraging but honest.',
     '- Plain text inside JSON values only: no markdown, no bullet symbols, no line breaks.'
   ].join('\n');
@@ -284,7 +286,7 @@ function buildSpeaking(exam, body) {
     'Evaluate this response and return the JSON.'
   ].join('\n');
 
-  return { system, user, maxTokens: 1800, temperature: 0.3 };
+  return { system, user, maxTokens: 2400, temperature: 0.3 };
 }
 
 function buildPlanner(exam, body) {
@@ -347,6 +349,76 @@ function buildPlanner(exam, body) {
   return { system, user, maxTokens: 3000, temperature: 0.5 };
 }
 
+function writingQuestionRules(exam, taskKey) {
+  if (exam === 'ielts' && taskKey === 'task1') {
+    return [
+      'Task: IELTS Writing Task 1 (Academic).',
+      'The candidate cannot see any chart, graph, map or picture, so the question must include ALL the data it refers to as plain text directly inside the prompt: a simple table (rows and columns using " | " separators), clearly labelled figures, a short numbered list of steps for a process, or a short text description of a map/plan.',
+      'Choose ONE format only (for example a table of figures with 2-3 categories and 3-4 years, a list of percentages for a pie chart, a process with 5-6 steps, or a before/after plan). Do not mention any chart, graph, map or image that is not fully described in the text.',
+      'End with the standard instruction: "Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words."',
+      'Keep the whole question under about 230 words.'
+    ];
+  }
+  if (exam === 'ielts') {
+    return [
+      'Task: IELTS Writing Task 2 (Essay).',
+      'Write an original essay prompt in the style of IELTS Writing Task 2: choose ONE type such as opinion (agree/disagree), discuss both views and give your opinion, advantages and disadvantages, problem and solution, or a two-part question. Do not include any data or tables.',
+      'End with the standard instruction: "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."',
+      'Keep the whole question under about 90 words.'
+    ];
+  }
+  if (taskKey === 'swt') {
+    return [
+      'Task: PTE Summarize Written Text (SWT).',
+      'Write an original short academic or general-interest passage of about 110-150 words that can be summarised in one sentence. Vary the topic and field (science, society, business, environment, technology, education, health, culture).',
+      'Put the passage first, then on a new line add the instruction: "Summarise the passage above in ONE sentence of 5 to 75 words."',
+      'Do not add a title, author, source or extra commentary.'
+    ];
+  }
+  return [
+    'Task: PTE Write Essay (WE).',
+    'Write an original essay topic in the style of PTE Write Essay: a clear 1-2 sentence prompt that invites an argument, discussion or opinion. Do not include data or tables.',
+    'End with the instruction: "Write a 200-300 word essay on this topic."',
+    'Keep the whole question under about 60 words.'
+  ];
+}
+
+function speakingChallengeRules(exam, taskKey) {
+  if (exam === 'ielts' && taskKey === 'part1') {
+    return [
+      'Task: IELTS Speaking Part 1 (Introduction & Interview).',
+      'Write ONE original, everyday Part 1 question, then 2 short follow-up questions on the same topic (each on a new line).',
+      'Keep the whole task natural, conversational and under about 45 words.'
+    ];
+  }
+  if (exam === 'ielts' && taskKey === 'part2') {
+    return [
+      'Task: IELTS Speaking Part 2 (Cue Card).',
+      'Write ONE original cue card in this format: "Describe ..." then "You should say:" with 3 bullet points using a plain "-" and finally "And explain ...".',
+      'Keep the whole cue card under about 60 words.'
+    ];
+  }
+  if (exam === 'ielts') {
+    return [
+      'Task: IELTS Speaking Part 3 (Two-way Discussion).',
+      'Write 2-3 original discussion questions on one topic, each on a new line, moving from general to more abstract.',
+      'Keep the whole task under about 55 words.'
+    ];
+  }
+  if (taskKey === 'read_aloud') {
+    return [
+      'Task: PTE Read Aloud.',
+      'Write ONE original academic or general-interest passage of about 55-85 words that the candidate can read aloud in 30-40 seconds.',
+      'Use 2-4 clear sentences with natural punctuation. Do not add any extra instruction or title.'
+    ];
+  }
+  return [
+    'Task: PTE Answer Short Question.',
+    'Write ONE original short-answer question whose answer is 1-3 words, testing general knowledge, vocabulary or simple reasoning.',
+    'Do not give the answer in the prompt. Keep the question under 25 words.'
+  ];
+}
+
 function buildQuestion(exam, body) {
   const examName = EXAMS[exam];
   const taskKey = line(body.task, 20).toLowerCase();
@@ -359,37 +431,7 @@ function buildQuestion(exam, body) {
     .slice(-8);
   const domain = TOPIC_DOMAINS[Math.floor(Math.random() * TOPIC_DOMAINS.length)];
 
-  let taskRules;
-  if (exam === 'ielts' && taskKey === 'task1') {
-    taskRules = [
-      'Task: IELTS Writing Task 1 (Academic).',
-      'The candidate cannot see any chart, graph, map or picture, so the question must include ALL the data it refers to as plain text directly inside the prompt: a simple table (rows and columns using " | " separators), clearly labelled figures, a short numbered list of steps for a process, or a short text description of a map/plan.',
-      'Choose ONE format only (for example a table of figures with 2-3 categories and 3-4 years, a list of percentages for a pie chart, a process with 5-6 steps, or a before/after plan). Do not mention any chart, graph, map or image that is not fully described in the text.',
-      'End with the standard instruction: "Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words."',
-      'Keep the whole question under about 230 words.'
-    ];
-  } else if (exam === 'ielts') {
-    taskRules = [
-      'Task: IELTS Writing Task 2 (Essay).',
-      'Write an original essay prompt in the style of IELTS Writing Task 2: choose ONE type such as opinion (agree/disagree), discuss both views and give your opinion, advantages and disadvantages, problem and solution, or a two-part question. Do not include any data or tables.',
-      'End with the standard instruction: "Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."',
-      'Keep the whole question under about 90 words.'
-    ];
-  } else if (taskKey === 'swt') {
-    taskRules = [
-      'Task: PTE Summarize Written Text (SWT).',
-      'Write an original short academic or general-interest passage of about 110-150 words that can be summarised in one sentence. Vary the topic and field (science, society, business, environment, technology, education, health, culture).',
-      'Put the passage first, then on a new line add the instruction: "Summarise the passage above in ONE sentence of 5 to 75 words."',
-      'Do not add a title, author, source or extra commentary.'
-    ];
-  } else {
-    taskRules = [
-      'Task: PTE Write Essay (WE).',
-      'Write an original essay topic in the style of PTE Write Essay: a clear 1-2 sentence prompt that invites an argument, discussion or opinion. Do not include data or tables.',
-      'End with the instruction: "Write a 200-300 word essay on this topic."',
-      'Keep the whole question under about 60 words.'
-    ];
-  }
+  const taskRules = writingQuestionRules(exam, taskKey);
 
   const system = [
     `You are BandBuddy AI, a ${examName} teacher who writes fresh, original writing practice questions.`,
@@ -417,6 +459,137 @@ function buildQuestion(exam, body) {
   userLines.push('', 'Return the JSON now.');
 
   return { system, user: userLines.join('\n'), maxTokens: 2500, temperature: 0.8 };
+}
+
+// Which kind of task each day's challenge is, rotating through writing + speaking.
+const CHALLENGE_ROTATION = {
+  ielts: [
+    { kind: 'writing', task: 'task1' },
+    { kind: 'speaking', task: 'part2' },
+    { kind: 'writing', task: 'task2' },
+    { kind: 'speaking', task: 'part1' }
+  ],
+  pte: [
+    { kind: 'writing', task: 'swt' },
+    { kind: 'speaking', task: 'read_aloud' },
+    { kind: 'writing', task: 'we' },
+    { kind: 'speaking', task: 'short_answer' }
+  ]
+};
+
+/** Turn a YYYY-MM-DD date into a whole day number (null if invalid). */
+function dayNumber(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 2020 || y > 2100) return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return Math.floor(dt.getTime() / 86400000);
+}
+
+function buildChallenge(exam, body) {
+  const examName = EXAMS[exam];
+  const date = line(body.date, 10);
+  const dayNum = dayNumber(date);
+  if (dayNum === null) return { error: 'Choose a valid date for the Daily Challenge.' };
+
+  const rotation = CHALLENGE_ROTATION[exam];
+  const pick = rotation[((dayNum % rotation.length) + rotation.length) % rotation.length];
+  const kind = pick.kind;
+  const taskKey = pick.task;
+
+  let label;
+  let taskRules;
+  if (kind === 'writing') {
+    label = WRITING_TASKS[exam][taskKey].label;
+    taskRules = writingQuestionRules(exam, taskKey);
+  } else {
+    label = SPEAKING_TASKS[exam][taskKey];
+    taskRules = speakingChallengeRules(exam, taskKey);
+  }
+  const domain = TOPIC_DOMAINS[Math.floor(Math.random() * TOPIC_DOMAINS.length)];
+
+  const system = [
+    `You are BandBuddy AI, a ${examName} teacher who creates fresh, original Daily Challenge tasks.`,
+    `Today's Daily Challenge is ${examName} — ${label}.`,
+    'Rules:',
+    '- The topic and wording must be original. Never copy real past exam questions or well-known published practice questions, and never claim it is a real or past exam question.',
+    '- It must be completable in about 5-15 minutes of focused practice.',
+    ...taskRules.map((r) => '- ' + r),
+    '- Reply with ONE valid JSON object and nothing else (no markdown, no code fences): {"title": string, "prompt": string, "tip": string}',
+    '- "title": a short catchy topic name (2-6 words, plain text).',
+    '- "prompt": the complete task text the student will practise (use \\n for line breaks, plain text only, no markdown or bold).',
+    '- "tip": one short friendly tip (max 20 words) to help with this task.'
+  ].join('\n');
+
+  const user = [
+    `Exam: ${examName}`,
+    `Daily Challenge type: ${kind === 'writing' ? 'Writing' : 'Speaking'} — ${label}`,
+    `Date: ${date}`,
+    `For variety, you may anchor the topic in a context related to: ${domain}.`,
+    '',
+    'Create a brand-new task for today and return the JSON now.'
+  ].join('\n');
+
+  return { system, user, maxTokens: 2200, temperature: 0.85, meta: { kind, task: taskKey, label } };
+}
+
+function buildHinglish(exam, body) {
+  const examName = EXAMS[exam];
+  const skill = line(body.skill, 16).toLowerCase();
+  if (skill !== 'writing' && skill !== 'speaking') {
+    return { error: 'Choose writing or speaking feedback to explain.' };
+  }
+
+  const fb = body.feedback && typeof body.feedback === 'object' && !Array.isArray(body.feedback) ? body.feedback : null;
+  if (!fb) return { error: 'Feedback is required.' };
+
+  const summary = line(fb.summary, 900);
+  const criteria = (Array.isArray(fb.criteria) ? fb.criteria : [])
+    .map((c) => ({
+      name: line(c && c.name, 60),
+      score: line(c && c.score, 24),
+      feedback: line(c && c.feedback, 500)
+    }))
+    .filter((c) => c.name || c.feedback)
+    .slice(0, 6);
+  const strengths = stringList(fb.strengths, 5, 300);
+  const improvements = stringList(fb.improvements, 6, 340);
+  const tip = line(fb.tip, 1100);
+  if (!summary && !criteria.length && !strengths.length && !improvements.length && !tip) {
+    return { error: 'Feedback is required.' };
+  }
+
+  const tipMeaning = skill === 'writing'
+    ? '"tip" is the "Try this next time" rewrite tip (it may contain English example sentences: keep those examples in English and explain them in Hinglish)'
+    : '"tip" is the sample answer (keep any English sample sentence itself in English, and explain around it in Hinglish)';
+
+  const system = [
+    `You are BandBuddy AI, a friendly ${examName} tutor explaining feedback to an Indian student.`,
+    'Rewrite the feedback below in easy, friendly Hinglish: Hindi written in Latin (Roman) script, with common English words mixed in naturally (like score, grammar, vocabulary, sentence, example, task, fluency).',
+    'Do NOT use Devanagari script. Do NOT use markdown, bullet symbols or line breaks inside values.',
+    'Keep the same meaning, judgement and scores. Do not add new scores, new mistakes or new facts.',
+    'Reply with ONE valid JSON object and nothing else (no markdown, no code fences).',
+    'JSON shape: {"summary": string, "criteria": [{"name": string, "score": string, "feedback": string}], "strengths": [string], "improvements": [string], "tip": string}',
+    'Rules:',
+    '- "summary": rewrite the overall summary in simple Hinglish (2-3 short sentences).',
+    '- "criteria": keep the same items in the same order, with the same "name" and "score"; rewrite only each "feedback" in Hinglish.',
+    '- "strengths" and "improvements": rewrite every point in Hinglish, keeping the same count.',
+    `- ${tipMeaning}.`,
+    '- Be warm, clear and encouraging, like a helpful tutor explaining to a friend. Keep English technical terms where they sound natural.'
+  ].join('\n');
+
+  const user = [
+    'English feedback to rewrite in Hinglish (JSON):',
+    JSON.stringify({ summary, criteria, strengths, improvements, tip }, null, 2),
+    '',
+    'Return the Hinglish JSON now.'
+  ].join('\n');
+
+  return { system, user, maxTokens: 2400, temperature: 0.4 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -548,6 +721,58 @@ async function askGroq({ system, user, maxTokens, temperature }) {
 /* Result normalisation (keeps the frontend safe from odd AI output)   */
 /* ------------------------------------------------------------------ */
 
+function normalizeWordCoach(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    const original = line(item && item.original, 40);
+    const better = line(item && item.better, 60);
+    const meaning = line(item && item.meaning, 180);
+    const example = line(item && item.example, 260);
+    if (!original || !better) continue;
+    const key = `${original.toLowerCase()}|${better.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ original, better, meaning, example });
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
+function normalizeChallenge(raw, meta) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    kind: meta.kind,
+    task: meta.task,
+    label: meta.label,
+    title: line(src.title, 80),
+    prompt: text(src.prompt, 3500),
+    tip: line(src.tip, 180)
+  };
+}
+
+function normalizeHinglish(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const criteria = Array.isArray(src.criteria)
+    ? src.criteria
+        .map((c) => ({
+          name: line(c && c.name, 60),
+          score: line(c && c.score, 24),
+          feedback: line(c && c.feedback, 520)
+        }))
+        .filter((c) => c.feedback || c.name)
+        .slice(0, 6)
+    : [];
+  return {
+    summary: line(src.summary, 900),
+    criteria,
+    strengths: stringList(src.strengths, 5, 320),
+    improvements: stringList(src.improvements, 6, 360),
+    tip: line(src.tip, 1200)
+  };
+}
+
 function normalizeResult(section, raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
 
@@ -603,7 +828,8 @@ function normalizeResult(section, raw) {
     summary: line(src.summary, 800),
     criteria,
     strengths: stringList(src.strengths, 5, 280),
-    improvements: stringList(src.improvements, 6, 320)
+    improvements: stringList(src.improvements, 6, 320),
+    word_coach: normalizeWordCoach(src.word_coach)
   };
 
   if (section === 'writing') result.rewrite_tip = line(src.rewrite_tip, 520);
@@ -635,8 +861,8 @@ module.exports = async function handler(req, res) {
   const section = line(body.section, 20).toLowerCase();
   const exam = line(body.exam, 10).toLowerCase();
 
-  if (!['writing', 'speaking', 'planner', 'question'].includes(section)) {
-    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking, planner or question.' });
+  if (!['writing', 'speaking', 'planner', 'question', 'challenge', 'hinglish'].includes(section)) {
+    return sendJson(res, 400, { error: 'Invalid section. Use writing, speaking, planner, question, challenge or hinglish.' });
   }
   if (!EXAMS[exam]) {
     return sendJson(res, 400, { error: 'Choose a valid exam: IELTS or PTE.' });
@@ -647,6 +873,8 @@ module.exports = async function handler(req, res) {
     if (section === 'writing') built = buildWriting(exam, body);
     else if (section === 'speaking') built = buildSpeaking(exam, body);
     else if (section === 'question') built = buildQuestion(exam, body);
+    else if (section === 'challenge') built = buildChallenge(exam, body);
+    else if (section === 'hinglish') built = buildHinglish(exam, body);
     else built = buildPlanner(exam, body);
   } catch (err) {
     console.error('[api/generate] prompt build error:', err);
@@ -659,6 +887,21 @@ module.exports = async function handler(req, res) {
 
   try {
     const rawResult = await askGroq(built);
+
+    if (section === 'challenge') {
+      const result = normalizeChallenge(rawResult, built.meta);
+      if (!result.prompt) throw httpError(502, 'The AI did not return a challenge. Please try again.');
+      return sendJson(res, 200, { section, exam, result });
+    }
+
+    if (section === 'hinglish') {
+      const result = normalizeHinglish(rawResult);
+      if (!result.summary && !result.criteria.length && !result.strengths.length && !result.improvements.length && !result.tip) {
+        throw httpError(502, 'The AI did not return a Hinglish explanation. Please try again.');
+      }
+      return sendJson(res, 200, { section, exam, result });
+    }
+
     const result = normalizeResult(section, rawResult);
     if (section === 'question' && !result.question) {
       throw httpError(502, 'The AI did not return a question. Please try again.');

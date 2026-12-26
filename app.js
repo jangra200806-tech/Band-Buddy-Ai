@@ -112,7 +112,19 @@
     speechError: '',
     writingTaskValue: '',
     writingQuestionSeq: 0,
-    recentWritingQuestions: []
+    recentWritingQuestions: [],
+    challenge: null,
+    challengeSeq: 0,
+    wordsOpen: false
+  };
+
+  // Latest feedback per section, kept so Word Coach saves and the Hinglish toggle can act on it.
+  var feedbackState = { writing: null, speaking: null };
+
+  var STORAGE_KEYS = {
+    streak: 'bandbuddy_streak_v1',
+    words: 'bandbuddy_words_v1',
+    daily: 'bandbuddy_daily_v1'
   };
 
   function $(selector, root) {
@@ -212,6 +224,190 @@
     return html;
   }
 
+  function wordCoachHtml(result, section) {
+    var words = Array.isArray(result.word_coach) ? result.word_coach : [];
+    if (!words.length) return '';
+    var items = words.map(function (w, i) {
+      var saved = isWordSaved(w);
+      return '<li class="wc-item"><div class="wc-body">' +
+        '<div class="wc-words"><span class="wc-orig">' + esc(w.original) + '</span>' +
+        '<span class="wc-arrow" aria-hidden="true">→</span>' +
+        '<span class="wc-better">' + esc(w.better) + '</span></div>' +
+        (w.meaning ? '<p class="wc-meaning"><strong>Meaning:</strong> ' + esc(w.meaning) + '</p>' : '') +
+        (w.example ? '<p class="wc-example"><strong>Example:</strong> ' + esc(w.example) + '</p>' : '') +
+        '</div><button type="button" class="btn-save' + (saved ? ' saved' : '') + '" data-action="save-word" data-section="' + esc(section) + '" data-index="' + i + '"' + (saved ? ' disabled' : '') + '>' +
+        (saved ? '✓ Saved' : 'Save') + '</button></li>';
+    }).join('');
+    return '<div class="word-coach"><h4>📚 Word Coach <span class="wc-sub">— better words for your answer</span></h4>' +
+      '<ul class="wc-list">' + items + '</ul></div>';
+  }
+
+  function hinglishButtonHtml(st, section) {
+    if (st.hinglishLoading) {
+      return '<button type="button" class="btn-hinglish" disabled><span class="spinner" aria-hidden="true"></span>Hinglish mein samjha rahe hain…</button>';
+    }
+    var showing = !!(st.showHinglish && st.hinglish);
+    return '<button type="button" class="btn-hinglish" data-action="toggle-hinglish" data-section="' + esc(section) + '" aria-pressed="' + (showing ? 'true' : 'false') + '">' +
+      (showing ? '↩️ Show English feedback' : '🗣️ Hinglish mein samjhao') + '</button>';
+  }
+
+  function renderHinglishResult(hing, orig, exam, section) {
+    var scoreLabel = exam === 'ielts' ? 'Estimated band' : 'Estimated score';
+    var criteria = Array.isArray(orig.criteria) ? orig.criteria : [];
+    var hCriteria = Array.isArray(hing.criteria) ? hing.criteria : [];
+    var byName = {};
+    hCriteria.forEach(function (c) { if (c && c.name) byName[String(c.name).toLowerCase()] = c; });
+    var html = '';
+
+    html += '<div class="result-head">' +
+      '<div class="score-badge"><span class="score-label">' + esc(scoreLabel) + '</span>' +
+      '<span class="score-value">' + esc(orig.overall || '—') + '</span></div>' +
+      '<div class="result-head-text"><p class="hinglish-tag">Aasaan Hinglish mein feedback</p>' +
+      '<p class="result-summary">' + esc(hing.summary || orig.summary || '') + '</p></div>' +
+      '</div>';
+
+    if (criteria.length) {
+      html += '<div class="plan-block"><h4>Criteria breakdown</h4><div class="criteria-grid">' +
+        criteria.map(function (c, i) {
+          var hc = byName[String(c.name || '').toLowerCase()] || hCriteria[i] || {};
+          return '<div class="criterion"><div class="criterion-top"><h5>' + esc(c.name) + '</h5>' +
+            '<span class="criterion-score">' + esc(c.score || '—') + '</span></div>' +
+            '<p>' + esc(hc.feedback || c.feedback || '') + '</p></div>';
+        }).join('') +
+        '</div></div>';
+    }
+
+    var strengths = Array.isArray(hing.strengths) && hing.strengths.length ? hing.strengths : orig.strengths;
+    var improvements = Array.isArray(hing.improvements) && hing.improvements.length ? hing.improvements : orig.improvements;
+    var hasStrengths = Array.isArray(strengths) && strengths.length;
+    var hasImprovements = Array.isArray(improvements) && improvements.length;
+    if (hasStrengths || hasImprovements) {
+      html += '<div class="feedback-grid">';
+      if (hasStrengths) {
+        html += '<div class="feedback-box good"><h4>✅ Kya achha laga</h4>' + listHtml(strengths) + '</div>';
+      }
+      if (hasImprovements) {
+        html += '<div class="feedback-box improve"><h4>📈 Kaise improve karein</h4>' + listHtml(improvements) + '</div>';
+      }
+      html += '</div>';
+    }
+
+    var origExtra = section === 'writing' ? orig.rewrite_tip : orig.model_answer;
+    var tip = hing.tip || origExtra;
+    if (tip) {
+      var extraTitle = section === 'writing' ? 'Agli baar aise likho' : 'Sample answer';
+      html += '<div class="tip-box"><h4>' + esc(extraTitle) + '</h4><p>' + esc(tip) + '</p></div>';
+    }
+
+    html += wordCoachHtml(orig, section);
+    return html;
+  }
+
+  function renderFeedbackView(section) {
+    var el = section === 'writing' ? $('#writing-result') : $('#speaking-result');
+    var st = feedbackState[section];
+    if (!st) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    var html = '<div class="result-tools">' + hinglishButtonHtml(st, section) + '</div>';
+    if (st.hinglishError) {
+      html += '<div class="alert error hinglish-error" role="alert">' + esc(st.hinglishError) + '</div>';
+    }
+    if (st.showHinglish && st.hinglish) {
+      html += renderHinglishResult(st.hinglish, st.result, st.exam, section);
+    } else {
+      html += renderScoreResult(st.result, st.exam, section) + wordCoachHtml(st.result, section);
+    }
+    el.hidden = false;
+    el.innerHTML = html;
+  }
+
+  function showFeedback(section, exam, result) {
+    feedbackState[section] = {
+      exam: exam,
+      result: result,
+      hinglish: null,
+      hinglishLoading: false,
+      hinglishError: '',
+      showHinglish: false
+    };
+    renderFeedbackView(section);
+  }
+
+  function toggleHinglish(section) {
+    var st = feedbackState[section];
+    if (!st || st.hinglishLoading) return;
+
+    if (st.hinglish) {
+      st.showHinglish = !st.showHinglish;
+      st.hinglishError = '';
+      renderFeedbackView(section);
+      return;
+    }
+
+    var fb = st.result || {};
+    var tip = section === 'writing' ? fb.rewrite_tip : fb.model_answer;
+    var payload = {
+      section: 'hinglish',
+      exam: st.exam,
+      skill: section,
+      feedback: {
+        summary: fb.summary || '',
+        criteria: (Array.isArray(fb.criteria) ? fb.criteria : []).map(function (c) {
+          return { name: c.name || '', score: c.score || '', feedback: c.feedback || '' };
+        }),
+        strengths: Array.isArray(fb.strengths) ? fb.strengths : [],
+        improvements: Array.isArray(fb.improvements) ? fb.improvements : [],
+        tip: tip || ''
+      }
+    };
+
+    st.hinglishLoading = true;
+    st.hinglishError = '';
+    renderFeedbackView(section);
+
+    callAI(payload).then(function (hing) {
+      if (feedbackState[section] !== st) return;
+      st.hinglish = hing;
+      st.hinglishLoading = false;
+      st.showHinglish = true;
+      st.hinglishError = '';
+      renderFeedbackView(section);
+    }).catch(function (err) {
+      if (feedbackState[section] !== st) return;
+      st.hinglishLoading = false;
+      st.hinglishError = 'Hinglish explanation load nahi hua: ' + ((err && err.message) ? err.message : 'Something went wrong.') + ' Dobara try karne ke liye button phir se dabayein.';
+      renderFeedbackView(section);
+    });
+  }
+
+  function handleResultClick(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-action]') : null;
+    if (!btn) return;
+    var action = btn.dataset.action;
+    var section = btn.dataset.section;
+    if (action === 'save-word') {
+      var st = feedbackState[section];
+      var idx = Number(btn.dataset.index);
+      var w = st && st.result && Array.isArray(st.result.word_coach) ? st.result.word_coach[idx] : null;
+      if (!w) return;
+      if (addSavedWord(w)) {
+        btn.disabled = true;
+        btn.classList.add('saved');
+        btn.textContent = '✓ Saved';
+      }
+      return;
+    }
+    if (action === 'toggle-hinglish') toggleHinglish(section);
+  }
+
+  function initFeedbackTools() {
+    $('#writing-result').addEventListener('click', handleResultClick);
+    $('#speaking-result').addEventListener('click', handleResultClick);
+  }
+
   function renderPlanResult(result) {
     var milestones = Array.isArray(result.weekly_milestones) ? result.weekly_milestones : [];
     var week = Array.isArray(result.this_week) ? result.this_week : [];
@@ -305,6 +501,371 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Local storage helpers, practice streak, My Words                    */
+  /* ------------------------------------------------------------------ */
+
+  function storageGet(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      return parsed == null ? fallback : parsed;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function todayStr() {
+    return toInputDate(new Date());
+  }
+
+  function shiftDateStr(dateStr, delta) {
+    var p = String(dateStr).split('-').map(Number);
+    var d = new Date(p[0], (p[1] || 1) - 1, (p[2] || 1) + delta);
+    return toInputDate(d);
+  }
+
+  function getStreak() {
+    var s = storageGet(STORAGE_KEYS.streak, null);
+    if (!s || typeof s !== 'object') return { current: 0, longest: 0, lastDate: '' };
+    return {
+      current: Math.max(0, Math.floor(Number(s.current) || 0)),
+      longest: Math.max(0, Math.floor(Number(s.longest) || 0)),
+      lastDate: typeof s.lastDate === 'string' ? s.lastDate : ''
+    };
+  }
+
+  function effectiveStreak(s, today) {
+    if (!s.lastDate) return 0;
+    if (s.lastDate === today || s.lastDate === shiftDateStr(today, -1)) return s.current;
+    return 0;
+  }
+
+  function renderStreak() {
+    var badge = $('#streak-badge');
+    var textEl = $('#streak-text');
+    var subEl = $('#streak-sub');
+    if (!badge || !textEl || !subEl) return;
+    var today = todayStr();
+    var s = getStreak();
+    var current = effectiveStreak(s, today);
+    textEl.textContent = current + '-day streak';
+    badge.classList.toggle('active', current > 0);
+    badge.title = 'Best streak: ' + (s.longest || 0) + ' days';
+    if (current > 0) {
+      subEl.textContent = s.lastDate === today
+        ? 'Aaj ki practice ho gayi! Kal bhi aana taaki streak bani rahe.'
+        : 'Aaj practice karo taaki streak continue rahe!';
+    } else {
+      subEl.textContent = 'Aaj practice karke apna streak shuru karo!';
+    }
+  }
+
+  /** Call after any successful practice (writing check, speaking feedback, study plan). */
+  function recordPractice() {
+    var today = todayStr();
+    var s = getStreak();
+    if (s.lastDate !== today) {
+      if (s.lastDate === shiftDateStr(today, -1)) s.current += 1;
+      else s.current = 1;
+      s.longest = Math.max(s.longest, s.current);
+      s.lastDate = today;
+      storageSet(STORAGE_KEYS.streak, s);
+    }
+    renderStreak();
+  }
+
+  function getSavedWords() {
+    var list = storageGet(STORAGE_KEYS.words, []);
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (w) {
+      return w && typeof w === 'object' && w.id && w.better;
+    });
+  }
+
+  function wordId(w) {
+    return (String(w.original || '') + '|' + String(w.better || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+
+  function isWordSaved(w) {
+    var id = wordId(w);
+    return getSavedWords().some(function (item) { return item.id === id; });
+  }
+
+  function addSavedWord(w) {
+    var entry = {
+      id: wordId(w),
+      original: String(w.original || '').trim(),
+      better: String(w.better || '').trim(),
+      meaning: String(w.meaning || '').trim(),
+      example: String(w.example || '').trim(),
+      addedAt: Date.now()
+    };
+    if (!entry.original || !entry.better) return false;
+    var list = getSavedWords();
+    if (list.some(function (item) { return item.id === entry.id; })) return false;
+    list.push(entry);
+    var ok = storageSet(STORAGE_KEYS.words, list);
+    renderMyWords();
+    return ok;
+  }
+
+  function removeSavedWord(id) {
+    var list = getSavedWords().filter(function (item) { return item.id !== id; });
+    storageSet(STORAGE_KEYS.words, list);
+    renderMyWords();
+    refreshSaveButtons();
+  }
+
+  function renderMyWords() {
+    var countEl = $('#my-words-count');
+    var toggle = $('#my-words-toggle');
+    var listEl = $('#my-words-list');
+    var emptyEl = $('#my-words-empty');
+    if (!countEl || !toggle || !listEl || !emptyEl) return;
+    var words = getSavedWords();
+    countEl.textContent = String(words.length);
+
+    if (!words.length) {
+      state.wordsOpen = false;
+      toggle.hidden = true;
+      toggle.textContent = 'Show';
+      toggle.setAttribute('aria-expanded', 'false');
+      listEl.hidden = true;
+      listEl.innerHTML = '';
+      emptyEl.hidden = false;
+      return;
+    }
+
+    emptyEl.hidden = true;
+    toggle.hidden = false;
+    toggle.textContent = state.wordsOpen ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-expanded', state.wordsOpen ? 'true' : 'false');
+    listEl.hidden = !state.wordsOpen;
+    listEl.innerHTML = words.map(function (w) {
+      return '<li class="my-word"><div class="wc-body">' +
+        '<div class="wc-words"><span class="wc-orig">' + esc(w.original) + '</span>' +
+        '<span class="wc-arrow" aria-hidden="true">→</span>' +
+        '<span class="wc-better">' + esc(w.better) + '</span></div>' +
+        (w.meaning ? '<p class="wc-meaning"><strong>Meaning:</strong> ' + esc(w.meaning) + '</p>' : '') +
+        (w.example ? '<p class="wc-example"><strong>Example:</strong> ' + esc(w.example) + '</p>' : '') +
+        '</div><button type="button" class="btn-remove" data-action="remove-word" data-id="' + esc(w.id) + '" aria-label="Remove ' + esc(w.better) + ' from My Words" title="Remove from My Words">✕</button></li>';
+    }).join('');
+  }
+
+  function refreshSaveButtons() {
+    $$('.btn-save[data-action="save-word"]').forEach(function (btn) {
+      var section = btn.dataset.section;
+      var idx = Number(btn.dataset.index);
+      var st = feedbackState[section];
+      var w = st && st.result && Array.isArray(st.result.word_coach) ? st.result.word_coach[idx] : null;
+      if (!w) return;
+      var saved = isWordSaved(w);
+      btn.disabled = saved;
+      btn.classList.toggle('saved', saved);
+      btn.textContent = saved ? '✓ Saved' : 'Save';
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Daily Challenge                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function readChallengeCache() {
+    var cache = storageGet(STORAGE_KEYS.daily, {});
+    return cache && typeof cache === 'object' && !Array.isArray(cache) ? cache : {};
+  }
+
+  function pruneChallengeCache(cache, today) {
+    var yesterdayPrefix = shiftDateStr(today, -1) + '|';
+    var todayPrefix = today + '|';
+    var out = {};
+    Object.keys(cache).forEach(function (k) {
+      if (k.indexOf(todayPrefix) === 0 || k.indexOf(yesterdayPrefix) === 0) out[k] = cache[k];
+    });
+    return out;
+  }
+
+  function renderChallengeLoading() {
+    $('#challenge-body').innerHTML =
+      '<div class="loading-box"><span class="spinner" aria-hidden="true"></span><span>Aaj ka challenge ban raha hai…</span></div>';
+  }
+
+  function renderChallengeError(message) {
+    $('#challenge-body').innerHTML =
+      '<div class="alert error" role="alert">Aaj ka challenge load nahi hua: ' + esc(message) + '</div>' +
+      '<button type="button" class="btn btn-secondary" id="challenge-retry">🔄 Dobara try karo</button>';
+  }
+
+  function renderChallenge(challenge) {
+    var cfg = EXAM_DATA[challenge.exam] || EXAM_DATA[state.exam];
+    var kindLabel = challenge.kind === 'writing' ? 'Writing' : 'Speaking';
+    var html = '<div class="challenge-meta">' +
+      '<span class="pill">' + esc(cfg.label) + '</span>' +
+      '<span class="pill soft">' + esc(kindLabel) + (challenge.label ? ' · ' + esc(challenge.label) : '') + '</span>' +
+      (challenge.done ? '<span class="done-pill">✅ Done today</span>' : '') +
+      '</div>';
+    if (challenge.title) html += '<p class="challenge-title">' + esc(challenge.title) + '</p>';
+    html += '<p class="challenge-prompt">' + esc(challenge.prompt) + '</p>';
+    if (challenge.tip) html += '<p class="challenge-tip">💡 ' + esc(challenge.tip) + '</p>';
+    html += '<button type="button" class="btn btn-primary" id="challenge-start">▶ Start challenge</button>';
+    $('#challenge-body').innerHTML = html;
+  }
+
+  /** Load today's cached challenge for the current exam, or ask the AI for a new one. */
+  function loadDailyChallenge() {
+    var exam = state.exam;
+    var today = todayStr();
+    var key = today + '|' + exam;
+    var cache = readChallengeCache();
+    var cached = cache[key];
+    if (cached && cached.prompt && cached.date === today && cached.exam === exam) {
+      state.challenge = cached;
+      renderChallenge(cached);
+      return;
+    }
+
+    state.challenge = null;
+    var seq = ++state.challengeSeq;
+    renderChallengeLoading();
+
+    callAI({ section: 'challenge', exam: exam, date: today }).then(function (result) {
+      if (seq !== state.challengeSeq || state.exam !== exam) return;
+      var prompt = String(result.prompt || '').trim();
+      if (!prompt) throw new Error('AI ne aaj ka challenge nahi bheja. Please try again.');
+      var challenge = {
+        exam: exam,
+        date: today,
+        kind: result.kind === 'speaking' ? 'speaking' : 'writing',
+        task: String(result.task || ''),
+        label: String(result.label || ''),
+        title: String(result.title || ''),
+        prompt: prompt,
+        tip: String(result.tip || ''),
+        done: false
+      };
+      var fresh = pruneChallengeCache(readChallengeCache(), today);
+      fresh[key] = challenge;
+      storageSet(STORAGE_KEYS.daily, fresh);
+      state.challenge = challenge;
+      renderChallenge(challenge);
+    }).catch(function (err) {
+      if (seq !== state.challengeSeq || state.exam !== exam) return;
+      renderChallengeError((err && err.message) ? err.message : 'Something went wrong.');
+    });
+  }
+
+  /** Mark today's challenge as done when the student submits matching writing/speaking practice. */
+  function markChallengeDone(section, exam, task, prompt) {
+    var today = todayStr();
+    var key = today + '|' + exam;
+    var cache = readChallengeCache();
+    var ch = cache[key];
+    if (!ch || ch.done) return;
+    if (ch.kind !== section || ch.task !== task) return;
+    if (String(ch.prompt || '').trim() !== String(prompt || '').trim()) return;
+    ch.done = true;
+    cache[key] = ch;
+    storageSet(STORAGE_KEYS.daily, cache);
+    if (state.challenge && state.challenge.exam === exam && state.challenge.date === today) {
+      state.challenge.done = true;
+      renderChallenge(state.challenge);
+    }
+  }
+
+  function scrollToPanel(panelEl) {
+    if (!panelEl) return;
+    try {
+      if (typeof panelEl.scrollIntoView === 'function') {
+        panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  function focusQuietly(el) {
+    if (!el) return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      try { el.focus(); } catch (__) { /* ignore */ }
+    }
+  }
+
+  function startChallenge() {
+    var ch = state.challenge;
+    if (!ch || !ch.prompt) return;
+    var exam = state.exam;
+    if (ch.exam && ch.exam !== exam) return;
+    var cfg = EXAM_DATA[exam];
+
+    if (ch.kind === 'writing') {
+      if (!cfg.writingTasks.some(function (t) { return t.value === ch.task; })) return;
+      if (!confirmReplaceWritingQuestion()) return;
+      activateTab('writing');
+      $('#writing-task').value = ch.task;
+      syncWritingTask();
+      // Cancel any question request that is still in flight and reset its button/status.
+      state.writingQuestionSeq += 1;
+      setBusy($('#writing-new'), false);
+      var qStatus = $('#writing-question-status');
+      qStatus.textContent = '';
+      qStatus.classList.remove('is-loading');
+      setError($('#writing-question-error'), '');
+      clearWritingFeedback();
+      $('#writing-prompt').value = ch.prompt;
+      $('#writing-answer').value = '';
+      updateCount('#writing-answer', '#writing-count');
+      scrollToPanel($('#panel-writing'));
+      focusQuietly($('#writing-answer'));
+      return;
+    }
+
+    if (!cfg.speakingTasks.some(function (t) { return t.value === ch.task; })) return;
+    if ($('#speaking-answer').value.trim() && !window.confirm(
+      'Aapne speaking ka answer likhna shuru kar diya hai. Challenge load karne par aapka answer clear ho jayega. Kya aap challenge start karna chahte hain?'
+    )) {
+      return;
+    }
+    activateTab('speaking');
+    stopListening();
+    $('#speaking-task').value = ch.task;
+    state.questionIndex = -1;
+    state.currentQuestion = ch.prompt;
+    $('#speaking-question').textContent = ch.prompt;
+    $('#speaking-answer').value = '';
+    updateCount('#speaking-answer', '#speaking-count');
+    clearSpeakingFeedback();
+    scrollToPanel($('#panel-speaking'));
+    focusQuietly($('#speaking-answer'));
+  }
+
+  function initDashboard() {
+    $('#dashboard').addEventListener('click', function (e) {
+      var target = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!target) return;
+      if (target.id === 'challenge-start') startChallenge();
+      else if (target.id === 'challenge-retry') loadDailyChallenge();
+      else if (target.id === 'my-words-toggle') {
+        state.wordsOpen = !state.wordsOpen;
+        renderMyWords();
+      } else if (target.dataset && target.dataset.action === 'remove-word') {
+        removeSavedWord(target.dataset.id || '');
+      }
+    });
+    renderStreak();
+    renderMyWords();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Tabs                                                                */
   /* ------------------------------------------------------------------ */
 
@@ -354,6 +915,7 @@
   }
 
   function clearWritingFeedback() {
+    feedbackState.writing = null;
     var r = $('#writing-result');
     r.hidden = true;
     r.innerHTML = '';
@@ -406,6 +968,7 @@
         answerEl.value = '';
         updateCount('#writing-answer', '#writing-count');
       }
+      feedbackState.writing = null;
       resultEl.hidden = true;
       resultEl.innerHTML = '';
       statusEl.textContent = '';
@@ -479,9 +1042,12 @@
 
       callAI(payload).then(function (result) {
         if (state.exam !== exam) return;
-        resultEl.innerHTML = renderScoreResult(result, exam, 'writing');
+        showFeedback('writing', exam, result);
+        recordPractice();
+        markChallengeDone('writing', exam, payload.task, payload.prompt);
       }).catch(function (err) {
         if (state.exam !== exam) return;
+        feedbackState.writing = null;
         showError(resultEl, err.message || 'Something went wrong. Please try again.');
       }).finally(function () {
         setBusy(btn, false);
@@ -510,6 +1076,7 @@
   }
 
   function clearSpeakingFeedback() {
+    feedbackState.speaking = null;
     var r = $('#speaking-result');
     r.hidden = true;
     r.innerHTML = '';
@@ -683,9 +1250,12 @@
 
       callAI(payload).then(function (result) {
         if (state.exam !== exam) return;
-        resultEl.innerHTML = renderScoreResult(result, exam, 'speaking');
+        showFeedback('speaking', exam, result);
+        recordPractice();
+        markChallengeDone('speaking', exam, payload.task, payload.prompt);
       }).catch(function (err) {
         if (state.exam !== exam) return;
+        feedbackState.speaking = null;
         showError(resultEl, err.message || 'Something went wrong. Please try again.');
       }).finally(function () {
         setBusy(btn, false);
@@ -774,6 +1344,7 @@
       callAI(payload).then(function (result) {
         if (state.exam !== exam) return;
         resultEl.innerHTML = renderPlanResult(result);
+        recordPractice();
       }).catch(function (err) {
         if (state.exam !== exam) return;
         showError(resultEl, err.message || 'Something went wrong. Please try again.');
@@ -821,6 +1392,9 @@
       cfg.targetDefault
     );
     clearPlannerFeedback();
+
+    // Home dashboard
+    loadDailyChallenge();
   }
 
   function init() {
@@ -829,6 +1403,8 @@
     initWriting();
     initSpeaking();
     initPlanner();
+    initFeedbackTools();
+    initDashboard();
 
     $$('.exam-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {

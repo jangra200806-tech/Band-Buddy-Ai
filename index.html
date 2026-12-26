@@ -37,6 +37,35 @@
       </div>
     </section>
 
+    <!-- ============ HOME: DAILY CHALLENGE + STREAK + MY WORDS ============ -->
+    <section class="dashboard" id="dashboard" aria-label="Daily practice and saved words">
+      <article class="dash-card challenge-card" aria-labelledby="daily-title">
+        <div class="dash-head">
+          <div>
+            <p class="dash-eyebrow">Daily Challenge</p>
+            <h3 id="daily-title">Aaj ka challenge</h3>
+          </div>
+          <span class="streak-badge" id="streak-badge"><span aria-hidden="true">🔥</span> <strong id="streak-text">0-day streak</strong></span>
+        </div>
+        <p class="streak-sub" id="streak-sub">Aaj practice karke apna streak shuru karo!</p>
+        <div id="challenge-body" aria-live="polite">
+          <div class="loading-box"><span class="spinner" aria-hidden="true"></span><span>Aaj ka challenge ban raha hai…</span></div>
+        </div>
+      </article>
+
+      <article class="dash-card words-card" aria-labelledby="my-words-title">
+        <div class="dash-head">
+          <div>
+            <p class="dash-eyebrow">Word Coach</p>
+            <h3 id="my-words-title">My Words <span class="count-pill" id="my-words-count">0</span></h3>
+          </div>
+          <button type="button" class="btn-link" id="my-words-toggle" aria-expanded="false" aria-controls="my-words-list" hidden>Show</button>
+        </div>
+        <p class="dash-hint" id="my-words-empty">Feedback mein aaye better words par “Save” dabao — wo yahan aayenge.</p>
+        <ul class="my-words-list" id="my-words-list" hidden></ul>
+      </article>
+    </section>
+
     <div class="tabs" role="tablist" aria-label="Practice sections">
       <button type="button" class="tab active" id="tab-writing" role="tab" aria-selected="true" aria-controls="panel-writing" data-tab="writing">✍️ <span>Writing Check</span></button>
       <button type="button" class="tab" id="tab-speaking" role="tab" aria-selected="false" aria-controls="panel-speaking" data-tab="speaking" tabindex="-1">🎤 <span>Speaking Practice</span></button>
