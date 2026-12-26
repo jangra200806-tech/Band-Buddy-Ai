@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BandBuddy AI — practice tool for IELTS and PTE: AI writing feedback, speaking practice and a personal study planner.">
+  <meta name="theme-color" content="#4f46e5">
+  <title>BandBuddy AI — IELTS &amp; PTE Practice Tool</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A7%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-name">BandBuddy <span>AI</span></h1>
+          <p class="brand-tag">IELTS &amp; PTE practice companion</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">AI practice partner for IELTS &amp; PTE</p>
+      <h2 id="hero-title">Practice. Get feedback. Improve your score.</h2>
+      <p class="hero-text">Check your writing, rehearse your speaking answers and follow a study plan built around your exam date.</p>
+      <div class="exam-switch" role="group" aria-label="Choose your exam">
+        <button type="button" class="exam-btn active" data-exam="ielts" aria-pressed="true">IELTS</button>
+        <button type="button" class="exam-btn" data-exam="pte" aria-pressed="false">PTE</button>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Practice sections">
+      <button type="button" class="tab active" id="tab-writing" role="tab" aria-selected="true" aria-controls="panel-writing" data-tab="writing">✍️ <span>Writing Check</span></button>
+      <button type="button" class="tab" id="tab-speaking" role="tab" aria-selected="false" aria-controls="panel-speaking" data-tab="speaking" tabindex="-1">🎤 <span>Speaking Practice</span></button>
+      <button type="button" class="tab" id="tab-planner" role="tab" aria-selected="false" aria-controls="panel-planner" data-tab="planner" tabindex="-1">🗓️ <span>Study Planner</span></button>
+    </div>
+
+    <!-- ============ WRITING CHECK ============ -->
+    <section class="panel card" id="panel-writing" role="tabpanel" aria-labelledby="tab-writing" data-panel="writing">
+      <div class="panel-head">
+        <h3>Writing Check</h3>
+        <p>Paste the question and your answer. You'll get an estimated score, criterion-by-criterion feedback and practical tips.</p>
+      </div>
+      <form id="writing-form" novalidate>
+        <div class="field">
+          <label for="writing-task">Writing task</label>
+          <select id="writing-task"></select>
+        </div>
+        <div class="field">
+          <label for="writing-prompt">Question / task prompt</label>
+          <textarea id="writing-prompt" rows="3" maxlength="2500" placeholder="Paste the question here…"></textarea>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="writing-answer">Your answer</label>
+            <span class="meta"><span id="writing-count">0 words</span> · <span id="writing-guide"></span></span>
+          </div>
+          <textarea id="writing-answer" rows="9" maxlength="8000" placeholder="Write or paste your answer here…"></textarea>
+        </div>
+        <p class="form-error" id="writing-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary" id="writing-submit"><span class="btn-label">Check my writing</span></button>
+      </form>
+      <div class="result" id="writing-result" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- ============ SPEAKING PRACTICE ============ -->
+    <section class="panel card" id="panel-speaking" role="tabpanel" aria-labelledby="tab-speaking" data-panel="speaking" hidden>
+      <div class="panel-head">
+        <h3>Speaking Practice</h3>
+        <p>Pick a task, answer the practice question with the mic (or type your answer) and get estimated feedback with a sample answer.</p>
+      </div>
+      <form id="speaking-form" novalidate>
+        <div class="field-row">
+          <div class="field">
+            <label for="speaking-task">Speaking task</label>
+            <select id="speaking-task"></select>
+          </div>
+          <div class="field field-btn">
+            <span class="label-spacer" aria-hidden="true">&nbsp;</span>
+            <button type="button" class="btn btn-secondary" id="speaking-new">🔄 New question</button>
+          </div>
+        </div>
+
+        <div class="question-card">
+          <div class="question-head">
+            <span class="question-tag">Practice question</span>
+            <button type="button" class="btn-link" id="speaking-read">🔊 Read aloud</button>
+          </div>
+          <p id="speaking-question" class="question-text"></p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="speaking-answer">Your answer</label>
+            <span class="meta"><span id="speaking-count">0 words</span></span>
+          </div>
+          <div class="mic-row">
+            <button type="button" class="btn btn-mic" id="speaking-mic" hidden aria-pressed="false">🎤 Speak</button>
+            <span class="mic-status" id="speaking-mic-status" role="status"></span>
+          </div>
+          <textarea id="speaking-answer" rows="6" maxlength="6000" placeholder="Tap Speak and answer aloud, or type your answer here…"></textarea>
+        </div>
+
+        <p class="form-error" id="speaking-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary" id="speaking-submit"><span class="btn-label">Get speaking feedback</span></button>
+      </form>
+      <div class="result" id="speaking-result" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- ============ STUDY PLANNER ============ -->
+    <section class="panel card" id="panel-planner" role="tabpanel" aria-labelledby="tab-planner" data-panel="planner" hidden>
+      <div class="panel-head">
+        <h3>Study Planner</h3>
+        <p>Tell us where you are, where you want to be and when your exam is. We'll build a week-by-week plan you can actually follow.</p>
+      </div>
+      <form id="planner-form" novalidate>
+        <div class="field-row">
+          <div class="field">
+            <label for="plan-level">Current level</label>
+            <select id="plan-level">
+              <option value="beginner">Beginner — just starting out</option>
+              <option value="intermediate" selected>Intermediate — some practice done</option>
+              <option value="advanced">Advanced — aiming for a top score</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="plan-target" id="plan-target-label">Target band</label>
+            <select id="plan-target"></select>
+          </div>
+          <div class="field">
+            <label for="plan-date">Exam date</label>
+            <input type="date" id="plan-date">
+          </div>
+          <div class="field">
+            <label for="plan-hours">Study time per day</label>
+            <select id="plan-hours">
+              <option value="0.5">About 30 minutes</option>
+              <option value="1" selected>About 1 hour</option>
+              <option value="1.5">About 1.5 hours</option>
+              <option value="2">About 2 hours</option>
+              <option value="3">3 hours or more</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="plan-days">Study days per week</label>
+            <select id="plan-days">
+              <option value="3">3 days</option>
+              <option value="4">4 days</option>
+              <option value="5" selected>5 days</option>
+              <option value="6">6 days</option>
+              <option value="7">7 days</option>
+            </select>
+          </div>
+        </div>
+
+        <fieldset class="field checks">
+          <legend>Which areas need the most work? <span class="meta">(pick any)</span></legend>
+          <div class="check-grid">
+            <label class="check"><input type="checkbox" name="weak" value="writing" checked> Writing</label>
+            <label class="check"><input type="checkbox" name="weak" value="speaking" checked> Speaking</label>
+            <label class="check"><input type="checkbox" name="weak" value="listening"> Listening</label>
+            <label class="check"><input type="checkbox" name="weak" value="reading"> Reading</label>
+            <label class="check"><input type="checkbox" name="weak" value="grammar"> Grammar</label>
+            <label class="check"><input type="checkbox" name="weak" value="vocabulary"> Vocabulary</label>
+          </div>
+        </fieldset>
+
+        <p class="form-error" id="planner-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary" id="planner-submit"><span class="btn-label">Build my study plan</span></button>
+      </form>
+      <div class="result" id="planner-result" aria-live="polite" hidden></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p class="disclaimer">Ye practice tool hai, official nahi. Score sirf andaaza hai.</p>
+      <p class="footer-note">BandBuddy AI · IELTS &amp; PTE practice · AI feedback can make mistakes</p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

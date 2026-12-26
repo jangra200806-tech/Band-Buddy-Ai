@@ -1,0 +1,83 @@
+# BandBuddy AI 🎧
+
+A simple, mobile-friendly practice tool for **IELTS** and **PTE Academic** built with plain HTML, CSS and JavaScript, plus one Vercel serverless function that talks to the **Groq API**.
+
+> **Ye practice tool hai, official nahi. Score sirf andaaza hai.**
+> (This is a practice tool, not official. Scores are only an estimate.)
+
+## Features
+
+- **IELTS / PTE switch** — tasks, question banks and score scales change with your exam.
+- **✍️ Writing Check** — paste a question and your answer, get an estimated band/score, criterion-by-criterion feedback, strengths, improvements and a rewrite tip.
+  - IELTS: Task 1 (Academic), Task 2 (Essay)
+  - PTE: Summarize Written Text (SWT), Write Essay (WE)
+- **🎤 Speaking Practice** — practice question bank with a "New question" button, "Read aloud" (browser text-to-speech), optional voice input via the Web Speech API with a typing fallback, then estimated feedback and a sample answer.
+  - IELTS: Part 1, Part 2 Cue Card, Part 3
+  - PTE: Read Aloud, Answer Short Question
+- **🗓️ Study Planner** — enter your level, target, exam date, daily study time, days per week and weak areas; get milestones, a day-by-day plan for the week and quick tips.
+- Loading states, friendly error messages and input validation on both the browser and the server.
+- The Groq API key **never** reaches the browser — all AI calls go through `/api/generate`.
+
+## Project structure
+
+```
+BandBuddy/
+├── index.html          # Page markup (3 sections + exam switch)
+├── styles.css          # Responsive, mobile-first styles
+├── app.js              # Frontend logic (no API keys here)
+├── api/
+│   └── generate.js     # Vercel serverless function → Groq API
+├── .env.example        # Copy to .env for local development
+├── .gitignore          # Ignores .env and other secrets
+├── package.json
+├── vercel.json         # Function config (maxDuration)
+└── README.md
+```
+
+## How it works
+
+```
+Browser (index.html + app.js)
+        │  POST /api/generate  { section, exam, ... }
+        ▼
+api/generate.js  (Vercel serverless function)
+        │  validates input, builds the prompt, reads env vars
+        │  POST https://api.groq.com/openai/v1/chat/completions
+        ▼
+Groq API  ──►  JSON result  ──►  normalised & returned to browser
+```
+
+## Environment variables
+
+| Variable       | Required | Description                                              |
+| -------------- | -------- | -------------------------------------------------------- |
+| `GROQ_API_KEY` | Yes      | API key from <https://console.groq.com/keys>             |
+| `GROQ_MODEL`   | No       | Groq model ID. Defaults to `llama-3.3-70b-versatile`.    |
+
+For local development, copy `.env.example` to `.env` and fill in your key. `.env` is listed in `.gitignore` and must never be committed.
+
+## Run locally
+
+The `/api/generate` function needs a serverless runtime, so use the Vercel CLI:
+
+```bash
+npm install -g vercel     # once
+vercel dev                # then open http://localhost:3000
+```
+
+`vercel dev` reads `.env` automatically. (Opening `index.html` directly with a static server will show the UI, but AI calls will fail because there is no `/api/generate`.)
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub.
+2. In [Vercel](https://vercel.com/new), import the repository (no build step or framework preset needed).
+3. In **Project → Settings → Environment Variables**, add:
+   - `GROQ_API_KEY` = your Groq key
+   - `GROQ_MODEL` = e.g. `llama-3.3-70b-versatile` (optional)
+4. Deploy. The static files are served from the root and `/api/generate` runs as a serverless function.
+
+## Notes
+
+- Speaking **pronunciation** cannot be judged from a transcript, so the AI is instructed not to score it.
+- Scores and plans are AI estimates for practice only, not official IELTS/PTE results.
+- Voice input uses the browser's Web Speech API (best support in Chrome / Edge). Where it is unavailable, the app falls back to typing.

@@ -1,0 +1,13 @@
+{
+  "name": "bandbuddy-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BandBuddy AI — IELTS & PTE practice tool (Writing Check, Speaking Practice, Study Planner)",
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
