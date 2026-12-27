@@ -7,21 +7,9 @@
   <meta name="theme-color" content="#5b21b6">
   <title>BandBuddy AI — IELTS &amp; PTE Practice Tool</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%96%3C/text%3E%3C/svg%3E">
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem('bandbuddy_theme_v1');
-        if (t !== 'dark' && t !== 'light') {
-          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', t);
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
-    })();
-  </script>
-  <link rel="stylesheet" href="styles.css?v=20261227-assistant">
-  <link rel="stylesheet" href="premium.css?v=20261227-assistant">
+  <script src="theme-init.js?v=20261227-persistence"></script>
+  <link rel="stylesheet" href="styles.css?v=20261227-persistence">
+  <link rel="stylesheet" href="premium.css?v=20261227-persistence">
   <link rel="stylesheet" href="assistant.css?v=20261227-assistant">
 </head>
 <body>
@@ -48,7 +36,7 @@
     <div class="container hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow"><span aria-hidden="true">✨</span> AI practice partner for IELTS &amp; PTE</p>
-        <h2 id="hero-title">Practice smarter.<br><span class="hero-accent">Score higher.</span></h2>
+        <h1 id="hero-title">Practice smarter.<br><span class="hero-accent">Score higher.</span></h1>
         <p class="hero-text">Check your writing, rehearse your speaking answers and follow a study plan built around your exam date.</p>
         <div class="hero-actions">
           <a class="btn-hero" id="start-practice" href="#practice-tabs">Start Practice <span aria-hidden="true">→</span></a>
@@ -367,6 +355,10 @@
             <span class="meta" id="writing-question-status" role="status" aria-live="polite"></span>
           </div>
           <textarea id="writing-prompt" rows="6" maxlength="3500" placeholder="Naya sawaal yahan apne aap aayega… You can also edit it or paste your own question."></textarea>
+          <div class="translate-row">
+            <button type="button" class="translate-btn" id="writing-translate-btn" data-translate-section="writing" aria-expanded="false" aria-controls="writing-translation">🇮🇳 Translate to Hindi</button>
+          </div>
+          <div class="translation-panel" id="writing-translation" aria-live="polite" hidden></div>
           <p class="form-error question-error" id="writing-question-error" role="alert" hidden></p>
         </div>
         <div class="field">
@@ -406,6 +398,10 @@
             <button type="button" class="btn-link" id="speaking-read">🔊 Read aloud</button>
           </div>
           <p id="speaking-question" class="question-text"></p>
+          <div class="translate-row">
+            <button type="button" class="translate-btn" id="speaking-translate-btn" data-translate-section="speaking" aria-expanded="false" aria-controls="speaking-translation">🇮🇳 Translate to Hindi</button>
+          </div>
+          <div class="translation-panel" id="speaking-translation" aria-live="polite" hidden></div>
         </div>
 
         <div class="field">
@@ -509,6 +505,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=20261227-assistant" defer></script>
+  <script src="app.js?v=20261227-persistence" defer></script>
 </body>
 </html>

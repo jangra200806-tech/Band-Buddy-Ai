@@ -164,11 +164,18 @@
 
   // Latest feedback per section, kept so Word Coach saves and the Hinglish toggle can act on it.
   var feedbackState = { writing: null, speaking: null };
+  var plannerState = { result: null };
 
   var STORAGE_KEYS = {
     streak: 'bandbuddy_streak_v1',
     words: 'bandbuddy_words_v1',
-    daily: 'bandbuddy_daily_v1'
+    daily: 'bandbuddy_daily_v1',
+    exam: 'bandbuddy_exam_v1',
+    writing: 'bandbuddy_writing_v1',
+    speaking: 'bandbuddy_speaking_v1',
+    planner: 'bandbuddy_planner_v1',
+    mock: 'bandbuddy_mock_v1',
+    chat: 'bandbuddy_chat_v1'
   };
 
   function $(selector, root) {
@@ -392,6 +399,7 @@
       showHinglish: false
     };
     renderFeedbackView(section);
+    persistSectionProgress(section);
   }
 
   function toggleHinglish(section) {
@@ -402,6 +410,7 @@
       st.showHinglish = !st.showHinglish;
       st.hinglishError = '';
       renderFeedbackView(section);
+      persistSectionProgress(section);
       return;
     }
 
@@ -433,6 +442,7 @@
       st.showHinglish = true;
       st.hinglishError = '';
       renderFeedbackView(section);
+      persistSectionProgress(section);
     }).catch(function (err) {
       if (feedbackState[section] !== st) return;
       st.hinglishLoading = false;
@@ -584,6 +594,179 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* English-to-Hindi question translation                               */
+  /* ------------------------------------------------------------------ */
+
+  var translationState = {};
+
+  var TRANSLATION_TARGETS = {
+    writing: {
+      button: '#writing-translate-btn',
+      panel: '#writing-translation',
+      source: function () {
+        return $('#writing-prompt') ? $('#writing-prompt').value.trim() : '';
+      }
+    },
+    speaking: {
+      button: '#speaking-translate-btn',
+      panel: '#speaking-translation',
+      source: function () {
+        return state.currentQuestion ? String(state.currentQuestion).trim() : '';
+      }
+    },
+    mock: {
+      button: '#mock-translate-btn',
+      panel: '#mock-translation',
+      source: function () {
+        var m = state.mock;
+        if (!m || m.phase !== 'running') return '';
+        var skill = m.step === 0 ? 'writing' : 'speaking';
+        var q = m.questions && m.questions[skill];
+        return q && q.prompt ? String(q.prompt).trim() : '';
+      }
+    },
+    challenge: {
+      button: '#challenge-translate-btn',
+      panel: '#challenge-translation',
+      source: function () {
+        return state.challenge && state.challenge.prompt ? String(state.challenge.prompt).trim() : '';
+      }
+    }
+  };
+
+  function translationSource(section) {
+    var target = TRANSLATION_TARGETS[section];
+    if (!target) return '';
+    try { return target.source() || ''; } catch (_) { return ''; }
+  }
+
+  function updateTranslationUI(section) {
+    var target = TRANSLATION_TARGETS[section];
+    if (!target) return;
+    var btn = $(target.button);
+    var panel = $(target.panel);
+    if (!btn || !panel) return;
+
+    var source = translationSource(section);
+    var st = translationState[section] || null;
+    if (st && (st.source !== source || st.exam !== state.exam)) {
+      st = null;
+      translationState[section] = null;
+    }
+
+    if (!source) {
+      btn.hidden = true;
+      btn.disabled = false;
+      btn.textContent = '🇮🇳 Translate to Hindi';
+      btn.setAttribute('aria-expanded', 'false');
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+
+    btn.hidden = false;
+    if (!st) {
+      btn.disabled = false;
+      btn.textContent = '🇮🇳 Translate to Hindi';
+      btn.setAttribute('aria-expanded', 'false');
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+
+    if (st.loading) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Hindi mein translate ho raha hai…';
+      btn.setAttribute('aria-expanded', 'true');
+      panel.hidden = false;
+      panel.innerHTML = '<div class="loading-box" role="status"><span class="spinner" aria-hidden="true"></span><span>Question ka Hindi translation ban raha hai…</span></div>';
+      return;
+    }
+
+    if (st.error) {
+      btn.disabled = false;
+      btn.textContent = '🔄 Dobara try karo';
+      btn.setAttribute('aria-expanded', 'true');
+      panel.hidden = false;
+      panel.innerHTML = '<div class="alert error" role="alert">Hindi translation load nahi hua: ' + esc(st.error) + '</div>';
+      return;
+    }
+
+    btn.disabled = false;
+    btn.textContent = st.visible ? '🙈 Hide Hindi' : '🇮🇳 Translate to Hindi';
+    btn.setAttribute('aria-expanded', st.visible ? 'true' : 'false');
+    if (!st.visible) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+    panel.hidden = false;
+    panel.innerHTML = '<div class="translation-card">' +
+      '<p class="translation-label">🇮🇳 हिंदी अनुवाद</p>' +
+      '<p class="translation-text" lang="hi">' + esc(st.translation) + '</p>' +
+      '</div>';
+  }
+
+  function invalidateTranslation(section) {
+    if (!TRANSLATION_TARGETS[section]) return;
+    translationState[section] = null;
+    updateTranslationUI(section);
+  }
+
+  function toggleTranslation(section) {
+    var target = TRANSLATION_TARGETS[section];
+    if (!target) return;
+    var source = translationSource(section);
+    if (!source) return;
+
+    var st = translationState[section] || null;
+    if (st && (st.source !== source || st.exam !== state.exam)) st = null;
+
+    if (st && st.translation) {
+      st.visible = !st.visible;
+      updateTranslationUI(section);
+      return;
+    }
+    if (st && st.loading) return;
+
+    var entry = {
+      source: source,
+      exam: state.exam,
+      visible: true,
+      loading: true,
+      translation: '',
+      error: '',
+      seq: (st && st.seq ? st.seq : 0) + 1
+    };
+    translationState[section] = entry;
+    updateTranslationUI(section);
+
+    callAI({ section: 'translate_hindi', exam: state.exam, text: source }).then(function (result) {
+      if (translationState[section] !== entry) return;
+      var translated = result && result.translation ? String(result.translation).trim() : '';
+      if (!translated) throw new Error('AI se Hindi translation nahi mili. Please try again.');
+      entry.translation = translated;
+      entry.loading = false;
+      entry.error = '';
+      updateTranslationUI(section);
+    }).catch(function (err) {
+      if (translationState[section] !== entry) return;
+      entry.loading = false;
+      entry.translation = '';
+      entry.error = (err && err.message) ? err.message : 'Something went wrong. Please try again.';
+      updateTranslationUI(section);
+    });
+  }
+
+  function initTranslator() {
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-translate-section]') : null;
+      if (!btn) return;
+      toggleTranslation(btn.getAttribute('data-translate-section') || '');
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Local storage helpers, practice streak, My Words                    */
   /* ------------------------------------------------------------------ */
 
@@ -605,6 +788,199 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function storageRemove(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch (_) { /* ignore unavailable storage */ }
+  }
+
+  function serializeFeedback(section) {
+    var st = feedbackState[section];
+    if (!st || !st.result || typeof st.result !== 'object') return null;
+    return {
+      exam: st.exam === 'pte' ? 'pte' : 'ielts',
+      result: st.result,
+      hinglish: st.hinglish && typeof st.hinglish === 'object' ? st.hinglish : null,
+      showHinglish: !!(st.showHinglish && st.hinglish)
+    };
+  }
+
+  function restoreFeedbackSection(section, saved) {
+    if (!saved || typeof saved !== 'object' || !saved.result || typeof saved.result !== 'object') {
+      feedbackState[section] = null;
+      renderFeedbackView(section);
+      return false;
+    }
+    feedbackState[section] = {
+      exam: saved.exam === 'pte' ? 'pte' : 'ielts',
+      result: saved.result,
+      hinglish: saved.hinglish && typeof saved.hinglish === 'object' ? saved.hinglish : null,
+      hinglishLoading: false,
+      hinglishError: '',
+      showHinglish: !!(saved.showHinglish && saved.hinglish)
+    };
+    renderFeedbackView(section);
+    return true;
+  }
+
+  function persistSectionProgress(section) {
+    if (section === 'writing') persistWritingProgress();
+    else if (section === 'speaking') persistSpeakingProgress();
+  }
+
+  function persistWritingProgress() {
+    if (!$('#writing-prompt') || !$('#writing-answer')) return;
+    var prompt = $('#writing-prompt').value;
+    var answer = $('#writing-answer').value;
+    var task = $('#writing-task') ? $('#writing-task').value : '';
+    var fb = serializeFeedback('writing');
+    if (!prompt.trim() && !answer.trim() && !fb) {
+      storageRemove(STORAGE_KEYS.writing);
+      return;
+    }
+    storageSet(STORAGE_KEYS.writing, {
+      v: 1,
+      exam: state.exam,
+      task: task,
+      prompt: prompt,
+      answer: answer,
+      feedback: fb
+    });
+  }
+
+  function restoreWritingProgress() {
+    var saved = storageGet(STORAGE_KEYS.writing, null);
+    if (!saved || typeof saved !== 'object' || saved.exam !== state.exam) return false;
+    var cfg = EXAM_DATA[state.exam];
+    var task = String(saved.task || '');
+    if (!cfg || !cfg.writingTasks.some(function (t) { return t.value === task; })) return false;
+    var prompt = typeof saved.prompt === 'string' ? saved.prompt : '';
+    var answer = typeof saved.answer === 'string' ? saved.answer : '';
+    if (!prompt.trim() && !answer.trim() && !saved.feedback) return false;
+
+    $('#writing-task').value = task;
+    syncWritingTask();
+    $('#writing-prompt').value = prompt;
+    $('#writing-answer').value = answer;
+    updateCount('#writing-answer', '#writing-count');
+    var resultEl = $('#writing-result');
+    resultEl.hidden = true;
+    resultEl.innerHTML = '';
+    setError($('#writing-error'), '');
+    setError($('#writing-question-error'), '');
+    var statusEl = $('#writing-question-status');
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.classList.remove('is-loading');
+    }
+    feedbackState.writing = null;
+    if (saved.feedback) restoreFeedbackSection('writing', saved.feedback);
+    updateTranslationUI('writing');
+    return true;
+  }
+
+  function persistSpeakingProgress() {
+    if (!$('#speaking-question') || !$('#speaking-answer')) return;
+    var taskEl = $('#speaking-task');
+    storageSet(STORAGE_KEYS.speaking, {
+      v: 1,
+      exam: state.exam,
+      task: taskEl ? taskEl.value : '',
+      question: state.currentQuestion || '',
+      questionIndex: state.questionIndex,
+      answer: $('#speaking-answer').value,
+      feedback: serializeFeedback('speaking')
+    });
+  }
+
+  function restoreSpeakingProgress() {
+    var saved = storageGet(STORAGE_KEYS.speaking, null);
+    if (!saved || typeof saved !== 'object' || saved.exam !== state.exam) return false;
+    var cfg = EXAM_DATA[state.exam];
+    var task = String(saved.task || '');
+    if (!cfg || !cfg.speakingTasks.some(function (t) { return t.value === task; })) return false;
+    var question = typeof saved.question === 'string' ? saved.question : '';
+    if (!question.trim()) return false;
+
+    $('#speaking-task').value = task;
+    state.currentQuestion = question;
+    state.questionIndex = typeof saved.questionIndex === 'number' && isFinite(saved.questionIndex)
+      ? Math.floor(saved.questionIndex)
+      : -1;
+    $('#speaking-question').textContent = question;
+    $('#speaking-answer').value = typeof saved.answer === 'string' ? saved.answer : '';
+    updateCount('#speaking-answer', '#speaking-count');
+    var resultEl = $('#speaking-result');
+    resultEl.hidden = true;
+    resultEl.innerHTML = '';
+    setError($('#speaking-error'), '');
+    feedbackState.speaking = null;
+    if (saved.feedback) restoreFeedbackSection('speaking', saved.feedback);
+    updateTranslationUI('speaking');
+    return true;
+  }
+
+  function plannerFormSnapshot() {
+    if (!$('#planner-form')) return null;
+    return {
+      level: $('#plan-level') ? $('#plan-level').value : '',
+      target: $('#plan-target') ? $('#plan-target').value : '',
+      date: $('#plan-date') ? $('#plan-date').value : '',
+      hours: $('#plan-hours') ? $('#plan-hours').value : '',
+      days: $('#plan-days') ? $('#plan-days').value : '',
+      weakAreas: $$('#planner-form input[name="weak"]:checked').map(function (cb) { return cb.value; })
+    };
+  }
+
+  function persistPlannerProgress() {
+    var form = plannerFormSnapshot();
+    if (!form) return;
+    storageSet(STORAGE_KEYS.planner, {
+      v: 1,
+      exam: state.exam,
+      form: form,
+      result: plannerState.result && typeof plannerState.result === 'object' ? plannerState.result : null
+    });
+  }
+
+  function restorePlannerProgress() {
+    var saved = storageGet(STORAGE_KEYS.planner, null);
+    if (!saved || typeof saved !== 'object' || saved.exam !== state.exam) return false;
+    var form = saved.form && typeof saved.form === 'object' ? saved.form : null;
+    if (!form) return false;
+
+    function setSelect(selector, value, allowed) {
+      var el = $(selector);
+      if (el && allowed.indexOf(value) !== -1) el.value = value;
+    }
+    setSelect('#plan-level', String(form.level || ''), ['beginner', 'intermediate', 'advanced']);
+    var targetValues = $$('#plan-target option').map(function (o) { return o.value; });
+    setSelect('#plan-target', String(form.target || ''), targetValues);
+    setSelect('#plan-hours', String(form.hours || ''), ['0.5', '1', '1.5', '2', '3']);
+    setSelect('#plan-days', String(form.days || ''), ['3', '4', '5', '6', '7']);
+
+    var dateEl = $('#plan-date');
+    var dateValue = String(form.date || '');
+    if (dateEl && /^\d{4}-\d{2}-\d{2}$/.test(dateValue)) dateEl.value = dateValue;
+
+    var weak = Array.isArray(form.weakAreas) ? form.weakAreas.map(String) : [];
+    $$('#planner-form input[name="weak"]').forEach(function (cb) {
+      cb.checked = weak.indexOf(cb.value) !== -1;
+    });
+
+    var resultEl = $('#planner-result');
+    if (saved.result && typeof saved.result === 'object') {
+      plannerState.result = saved.result;
+      resultEl.innerHTML = renderPlanResult(saved.result);
+      resultEl.hidden = false;
+    } else {
+      plannerState.result = null;
+      resultEl.hidden = true;
+      resultEl.innerHTML = '';
+    }
+    return true;
   }
 
   function todayStr() {
@@ -799,9 +1175,14 @@
       '</div>';
     if (challenge.title) html += '<p class="challenge-title">' + esc(challenge.title) + '</p>';
     html += '<p class="challenge-prompt">' + esc(challenge.prompt) + '</p>';
+    html += '<div class="translate-row">' +
+      '<button type="button" class="translate-btn" id="challenge-translate-btn" data-translate-section="challenge" aria-expanded="false" aria-controls="challenge-translation">🇮🇳 Translate to Hindi</button>' +
+      '</div>' +
+      '<div class="translation-panel" id="challenge-translation" aria-live="polite" hidden></div>';
     if (challenge.tip) html += '<p class="challenge-tip">💡 ' + esc(challenge.tip) + '</p>';
     html += '<button type="button" class="btn btn-primary" id="challenge-start">▶ Start challenge</button>';
     $('#challenge-body').innerHTML = html;
+    updateTranslationUI('challenge');
   }
 
   /** Load today's cached challenge for the current exam, or ask the AI for a new one. */
@@ -819,6 +1200,7 @@
 
     state.challenge = null;
     var seq = ++state.challengeSeq;
+    invalidateTranslation('challenge');
     renderChallengeLoading();
 
     callAI({ section: 'challenge', exam: exam, date: today }).then(function (result) {
@@ -907,6 +1289,8 @@
       $('#writing-prompt').value = ch.prompt;
       $('#writing-answer').value = '';
       updateCount('#writing-answer', '#writing-count');
+      invalidateTranslation('writing');
+      persistWritingProgress();
       scrollToPanel($('#panel-writing'));
       focusQuietly($('#writing-answer'));
       return;
@@ -927,6 +1311,8 @@
     $('#speaking-answer').value = '';
     updateCount('#speaking-answer', '#speaking-count');
     clearSpeakingFeedback();
+    invalidateTranslation('speaking');
+    persistSpeakingProgress();
     scrollToPanel($('#panel-speaking'));
     focusQuietly($('#speaking-answer'));
   }
@@ -1029,6 +1415,8 @@
 
     setError($('#writing-error'), '');
     setError(qErrEl, '');
+    storageRemove(STORAGE_KEYS.writing);
+    invalidateTranslation('writing');
     statusEl.textContent = 'Naya sawaal ban raha hai…';
     statusEl.classList.add('is-loading');
     setBusy(btn, true, 'Sawaal ban raha hai…');
@@ -1058,6 +1446,8 @@
       statusEl.textContent = '';
       statusEl.classList.remove('is-loading');
       setError(qErrEl, '');
+      updateTranslationUI('writing');
+      persistWritingProgress();
     }).catch(function (err) {
       if (seq !== state.writingQuestionSeq) return;
       statusEl.textContent = '';
@@ -1079,8 +1469,13 @@
       clearWritingFeedback();
       loadWritingQuestion({ clearAnswer: true });
     });
+    $('#writing-prompt').addEventListener('input', function () {
+      invalidateTranslation('writing');
+      persistWritingProgress();
+    });
     $('#writing-answer').addEventListener('input', function () {
       updateCount('#writing-answer', '#writing-count');
+      persistWritingProgress();
     });
     $('#writing-new').addEventListener('click', function () {
       if (!confirmReplaceWritingQuestion()) return;
@@ -1148,6 +1543,8 @@
     if (!bank.length) {
       state.currentQuestion = '';
       $('#speaking-question').textContent = 'No practice question available for this task.';
+      invalidateTranslation('speaking');
+      persistSpeakingProgress();
       return;
     }
     var idx = Math.floor(Math.random() * bank.length);
@@ -1157,6 +1554,8 @@
     state.questionIndex = idx;
     state.currentQuestion = bank[idx];
     $('#speaking-question').textContent = state.currentQuestion;
+    invalidateTranslation('speaking');
+    persistSpeakingProgress();
   }
 
   function clearSpeakingFeedback() {
@@ -1230,6 +1629,7 @@
       var pieces = [state.baseText, state.committed, interim.trim()].filter(Boolean);
       answerEl.value = pieces.join(' ');
       updateCount('#speaking-answer', '#speaking-count');
+      persistSpeakingProgress();
     };
 
     recognition.onerror = function (event) {
@@ -1300,6 +1700,7 @@
     $('#speaking-read').addEventListener('click', speakCurrentQuestion);
     $('#speaking-answer').addEventListener('input', function () {
       updateCount('#speaking-answer', '#speaking-count');
+      persistSpeakingProgress();
     });
 
     $('#speaking-form').addEventListener('submit', function (e) {
@@ -1369,6 +1770,7 @@
   }
 
   function clearPlannerFeedback() {
+    plannerState.result = null;
     var r = $('#planner-result');
     r.hidden = true;
     r.innerHTML = '';
@@ -1422,12 +1824,16 @@
       };
 
       var exam = state.exam;
+      plannerState.result = null;
+      persistPlannerProgress();
       setBusy(btn, true, 'Building your study plan…');
       showLoading(resultEl, 'Planning your weeks around your exam date…');
 
       callAI(payload).then(function (result) {
         if (state.exam !== exam) return;
+        plannerState.result = result;
         resultEl.innerHTML = renderPlanResult(result);
+        persistPlannerProgress();
         recordPractice();
       }).catch(function (err) {
         if (state.exam !== exam) return;
@@ -1435,6 +1841,13 @@
       }).finally(function () {
         setBusy(btn, false);
       });
+    });
+
+    $('#planner-form').addEventListener('change', function () {
+      persistPlannerProgress();
+    });
+    $('#plan-date').addEventListener('input', function () {
+      persistPlannerProgress();
     });
   }
 
@@ -1516,6 +1929,150 @@
     var m = state.mock;
     if (!m || m.phase === 'idle') return true;
     return window.confirm('Mock test abhi active hai. Exam badalne par mock test reset ho jayega aur progress clear ho jayega. Kya aap exam badalna chahte hain?');
+  }
+
+  /* ----- Mock progress persistence ----- */
+
+  function buildMockSnapshot() {
+    var m = state.mock;
+    if (!m) return null;
+    var persistedPhases = ['running', 'evaluating', 'eval_error', 'report_loading', 'report_error', 'report', 'no_result'];
+    if (persistedPhases.indexOf(m.phase) === -1) return null;
+    if (m.phase === 'running') {
+      var ta = $('#mock-answer');
+      if (ta) m.answers[m.step === 0 ? 'writing' : 'speaking'] = ta.value;
+    }
+    return {
+      v: 1,
+      exam: m.exam || state.exam,
+      phase: m.phase,
+      step: m.step,
+      questions: m.questions || null,
+      answers: {
+        writing: String(m.answers && m.answers.writing || ''),
+        speaking: String(m.answers && m.answers.speaking || '')
+      },
+      wordCounts: {
+        writing: Number(m.wordCounts && m.wordCounts.writing) || 0,
+        speaking: Number(m.wordCounts && m.wordCounts.speaking) || 0
+      },
+      skipped: {
+        writing: !!(m.skipped && m.skipped.writing),
+        speaking: !!(m.skipped && m.skipped.speaking)
+      },
+      writingResult: m.writingResult || null,
+      speakingResult: m.speakingResult || null,
+      report: m.report || null,
+      notice: typeof m.notice === 'string' ? m.notice : '',
+      error: typeof m.error === 'string' ? m.error : '',
+      evaluatingStep: m.evaluatingStep || '',
+      autoTriggered: !!m.autoTriggered,
+      endsAt: Number(m.endsAt) || 0,
+      stepSeconds: Number(m.stepSeconds) || 0
+    };
+  }
+
+  function saveMockProgress() {
+    var snapshot = buildMockSnapshot();
+    if (!snapshot) return;
+    storageSet(STORAGE_KEYS.mock, snapshot);
+  }
+
+  function restoredMockQuestion(raw, fallbackLabel) {
+    if (!raw || typeof raw !== 'object') return null;
+    var prompt = String(raw.prompt || '').trim().slice(0, 4000);
+    if (!prompt) return null;
+    return {
+      task: String(raw.task || '').slice(0, 24),
+      label: String(raw.label || fallbackLabel || '').slice(0, 80),
+      prompt: prompt
+    };
+  }
+
+  function restoreMockProgress() {
+    var saved = storageGet(STORAGE_KEYS.mock, null);
+    if (!saved || typeof saved !== 'object' || saved.exam !== state.exam) return false;
+    var phase = String(saved.phase || '');
+    var allowed = ['running', 'evaluating', 'eval_error', 'report_loading', 'report_error', 'report', 'no_result'];
+    if (allowed.indexOf(phase) === -1) return false;
+
+    var q = null;
+    if (saved.questions && typeof saved.questions === 'object') {
+      var w = restoredMockQuestion(saved.questions.writing, 'Writing');
+      var s = restoredMockQuestion(saved.questions.speaking, 'Speaking');
+      if (w && s) q = { writing: w, speaking: s };
+    }
+    var needsQuestions = phase === 'running' || phase === 'evaluating' || phase === 'eval_error';
+    if (needsQuestions && !q) return false;
+
+    var writingResult = saved.writingResult && typeof saved.writingResult === 'object' ? saved.writingResult : null;
+    var speakingResult = saved.speakingResult && typeof saved.speakingResult === 'object' ? saved.speakingResult : null;
+    var hasResult = !!(writingResult || speakingResult);
+    if ((phase === 'report_loading' || phase === 'report_error') && !hasResult) return false;
+    if (phase === 'report' && (!hasResult || !saved.report || typeof saved.report !== 'object')) return false;
+
+    var prev = state.mock || blankMockState();
+    var restored = blankMockState();
+    restored.seq = (prev.seq || 0) + 1;
+    restored.recognition = prev.recognition || null;
+    restored.exam = state.exam;
+    restored.questions = q;
+    restored.step = saved.step === 1 ? 1 : 0;
+    restored.answers = {
+      writing: String(saved.answers && saved.answers.writing || '').slice(0, 8000),
+      speaking: String(saved.answers && saved.answers.speaking || '').slice(0, 6000)
+    };
+    restored.wordCounts = {
+      writing: Math.max(0, Math.min(900, Math.floor(Number(saved.wordCounts && saved.wordCounts.writing) || 0))),
+      speaking: Math.max(0, Math.floor(Number(saved.wordCounts && saved.wordCounts.speaking) || 0))
+    };
+    restored.skipped = {
+      writing: !!(saved.skipped && saved.skipped.writing),
+      speaking: !!(saved.skipped && saved.skipped.speaking)
+    };
+    restored.writingResult = writingResult;
+    restored.speakingResult = speakingResult;
+    restored.report = saved.report && typeof saved.report === 'object' ? saved.report : null;
+    restored.notice = typeof saved.notice === 'string' ? saved.notice.slice(0, 500) : '';
+    restored.error = typeof saved.error === 'string' ? saved.error.slice(0, 1000) : '';
+    restored.evaluatingStep = saved.evaluatingStep === 'writing' || saved.evaluatingStep === 'speaking' ? saved.evaluatingStep : '';
+    restored.autoTriggered = !!saved.autoTriggered;
+    restored.stepSeconds = Math.max(1, Math.floor(Number(saved.stepSeconds) || 0)) || mockStepSeconds(state.exam, restored.step);
+    restored.endsAt = Number(saved.endsAt) || 0;
+
+    if (phase === 'evaluating') {
+      restored.phase = 'eval_error';
+      if (!restored.evaluatingStep) restored.evaluatingStep = restored.step === 0 ? 'writing' : 'speaking';
+      restored.error = 'Page refresh hone ki wajah se evaluation ruk gayi. Neeche Try again dabao.';
+    } else if (phase === 'report_loading') {
+      restored.phase = 'report_error';
+      restored.error = 'Page refresh hone ki wajah se report adhoora reh gaya. Neeche Try again dabao.';
+    } else {
+      restored.phase = phase;
+    }
+
+    if (restored.phase === 'running') {
+      var now = Date.now();
+      if (!restored.endsAt) restored.endsAt = now + restored.stepSeconds * 1000;
+      var maxEndsAt = now + restored.stepSeconds * 1000;
+      if (restored.endsAt > maxEndsAt) restored.endsAt = maxEndsAt;
+      restored.remainingMs = Math.max(0, restored.endsAt - now);
+      state.mock = restored;
+      renderMock();
+      if (restored.endsAt <= now) {
+        updateMockTimer();
+        submitMockStep(true);
+      } else {
+        startMockTimer();
+      }
+      saveMockProgress();
+      return true;
+    }
+
+    state.mock = restored;
+    renderMock();
+    saveMockProgress();
+    return true;
   }
 
   /* ----- Mock speaking mic (same fallback idea as Speaking Practice) ----- */
@@ -1706,6 +2263,10 @@
         '<div class="question-head"><span class="question-tag">' + esc(q.label || 'Practice question') + '</span>' +
         '<span class="meta">' + (isWriting ? 'Typed answer' : 'Voice or typed') + '</span></div>' +
         '<p class="question-text" id="mock-question">' + esc(q.prompt || '') + '</p>' +
+        '<div class="translate-row">' +
+          '<button type="button" class="translate-btn" id="mock-translate-btn" data-translate-section="mock" aria-expanded="false" aria-controls="mock-translation">🇮🇳 Translate to Hindi</button>' +
+        '</div>' +
+        '<div class="translation-panel" id="mock-translation" aria-live="polite" hidden></div>' +
       '</div>' +
       '<div class="field">' +
         '<div class="label-row"><label for="mock-answer">Your ' + (isWriting ? 'writing' : 'speaking') + ' answer</label>' +
@@ -1843,12 +2404,15 @@
       html = mockIntroHtml();
     }
     body.innerHTML = html;
+    updateTranslationUI('mock');
   }
 
   /* ----- Mock flow ----- */
 
   function startMockTest() {
     var exam = state.exam;
+    storageRemove(STORAGE_KEYS.mock);
+    invalidateTranslation('mock');
     resetMockTest();
     var m = state.mock;
     m.exam = exam;
@@ -1874,6 +2438,7 @@
       if (state.mock !== m || m.seq !== seq) return;
       m.phase = 'questions_error';
       m.error = (err && err.message) ? err.message : 'Something went wrong.';
+      storageRemove(STORAGE_KEYS.mock);
       renderMock();
     });
   }
@@ -1889,6 +2454,7 @@
     m.endsAt = Date.now() + m.remainingMs;
     renderMock();
     startMockTimer();
+    saveMockProgress();
   }
 
   function advanceAfterMockStep(step, auto) {
@@ -1910,6 +2476,7 @@
       m.phase = 'no_result';
       m.error = '';
       renderMock();
+      saveMockProgress();
       return;
     }
     runMockReport();
@@ -1924,6 +2491,7 @@
     m.phase = 'evaluating';
     m.error = '';
     renderMock();
+    saveMockProgress();
     var payload = {
       section: skill,
       exam: m.exam,
@@ -1943,6 +2511,7 @@
       m.evaluatingStep = skill;
       m.error = (err && err.message) ? err.message : 'Something went wrong.';
       renderMock();
+      saveMockProgress();
     });
   }
 
@@ -2043,6 +2612,7 @@
     m.phase = 'report_loading';
     m.error = '';
     renderMock();
+    saveMockProgress();
     var payload = {
       section: 'mock_report',
       exam: m.exam,
@@ -2056,11 +2626,13 @@
       m.report = result;
       m.phase = 'report';
       renderMock();
+      saveMockProgress();
     }).catch(function (err) {
       if (state.mock !== m || m.seq !== seq) return;
       m.phase = 'report_error';
       m.error = (err && err.message) ? err.message : 'Something went wrong.';
       renderMock();
+      saveMockProgress();
     });
   }
 
@@ -2071,7 +2643,10 @@
     if (!el || !ta) return;
     var words = countWords(ta.value);
     el.textContent = words + (words === 1 ? ' word' : ' words');
-    if (m.phase === 'running') m.answers[m.step === 0 ? 'writing' : 'speaking'] = ta.value;
+    if (m.phase === 'running') {
+      m.answers[m.step === 0 ? 'writing' : 'speaking'] = ta.value;
+      saveMockProgress();
+    }
   }
 
   function handleMockClick(e) {
@@ -2125,6 +2700,50 @@
     tasksBusy: false,
     studyBusy: false
   };
+
+  function saveAssistantChat() {
+    var messages = assistantState.chatMessages.slice(-80).map(function (msg) {
+      var role = msg.role === 'user' ? 'user' : 'assistant';
+      var item = { role: role, content: String(msg.content || '').slice(0, 8000) };
+      if (msg.error) {
+        item.error = true;
+        item.retryText = String(msg.retryText || '').slice(0, 3000);
+      }
+      return item;
+    });
+    if (!messages.length) {
+      storageRemove(STORAGE_KEYS.chat);
+      return;
+    }
+    storageSet(STORAGE_KEYS.chat, { v: 1, messages: messages });
+  }
+
+  function loadAssistantChat() {
+    var saved = storageGet(STORAGE_KEYS.chat, null);
+    var raw = Array.isArray(saved) ? saved : (saved && Array.isArray(saved.messages) ? saved.messages : []);
+    var messages = [];
+    raw.forEach(function (msg) {
+      if (!msg || typeof msg !== 'object') return;
+      var content = typeof msg.content === 'string' ? msg.content.trim() : '';
+      if (!content) return;
+      if (msg.error) {
+        var retryText = typeof msg.retryText === 'string' ? msg.retryText.trim().slice(0, 3000) : '';
+        if (!retryText) return;
+        messages.push({
+          role: 'assistant',
+          content: content.slice(0, 8000),
+          error: true,
+          retryText: retryText
+        });
+        return;
+      }
+      messages.push({
+        role: msg.role === 'user' ? 'user' : 'assistant',
+        content: content.slice(0, 8000)
+      });
+    });
+    return messages.slice(-80);
+  }
 
   function assistantErrorMessage(err) {
     return err && err.message ? String(err.message) : 'Kuch galat ho gaya. Thodi der baad try karo.';
@@ -2316,6 +2935,7 @@
       .then(function () {
         assistantState.chatBusy = false;
         setBusy(btn, false);
+        saveAssistantChat();
         renderAssistantChat();
         var chatInput = $('#dai-chat-input');
         if (chatInput) focusQuietly(chatInput);
@@ -2344,6 +2964,7 @@
   function clearAssistantChat() {
     if (assistantState.chatBusy) return;
     assistantState.chatMessages = [];
+    saveAssistantChat();
     setError($('#dai-chat-error'), '');
     renderAssistantChat();
     var input = $('#dai-chat-input');
@@ -2641,6 +3262,8 @@
     var root = $('#daily-ai-assistant');
     if (!root) return;
 
+    assistantState.chatMessages = loadAssistantChat();
+
     var toolsWrap = $('.dai-tools', root);
     var tools = $$('.dai-tool', root);
     if (toolsWrap) {
@@ -2767,10 +3390,12 @@
   /* Exam switching + init                                               */
   /* ------------------------------------------------------------------ */
 
-  function setExam(exam, silent) {
+  function setExam(exam, silent, options) {
+    var opts = options || {};
     if (!EXAM_DATA[exam]) return;
     if (state.exam === exam && !silent) return;
     state.exam = exam;
+    storageSet(STORAGE_KEYS.exam, exam);
 
     $$('.exam-btn').forEach(function (btn) {
       var active = btn.dataset.exam === exam;
@@ -2787,16 +3412,40 @@
 
     var cfg = EXAM_DATA[exam];
 
-    // Writing: load a fresh AI question for the selected exam + task
+    if (!opts.initialRestore) {
+      // Switching exam starts a clean practice session for the new exam.
+      storageRemove(STORAGE_KEYS.writing);
+      storageRemove(STORAGE_KEYS.speaking);
+      storageRemove(STORAGE_KEYS.planner);
+      storageRemove(STORAGE_KEYS.mock);
+      invalidateTranslation('writing');
+      invalidateTranslation('speaking');
+      invalidateTranslation('mock');
+    }
+
+    // Writing
     fillSelect($('#writing-task'), cfg.writingTasks);
     syncWritingTask();
-    clearWritingFeedback();
-    loadWritingQuestion({ clearAnswer: true });
+    if (opts.initialRestore) {
+      if (!restoreWritingProgress()) {
+        clearWritingFeedback();
+        loadWritingQuestion({ clearAnswer: true });
+      }
+    } else {
+      clearWritingFeedback();
+      loadWritingQuestion({ clearAnswer: true });
+    }
 
     // Speaking
-    stopListening();
     fillSelect($('#speaking-task'), cfg.speakingTasks);
-    onSpeakingTaskChange();
+    if (opts.initialRestore) {
+      if (!restoreSpeakingProgress()) {
+        onSpeakingTaskChange();
+      }
+    } else {
+      stopListening();
+      onSpeakingTaskChange();
+    }
 
     // Planner
     $('#plan-target-label').textContent = cfg.targetLabel;
@@ -2805,12 +3454,25 @@
       cfg.plannerTargets.map(function (v) { return { value: v, label: v }; }),
       cfg.targetDefault
     );
-    clearPlannerFeedback();
+    if (opts.initialRestore) {
+      if (!restorePlannerProgress()) clearPlannerFeedback();
+    } else {
+      clearPlannerFeedback();
+      persistPlannerProgress();
+    }
 
-    // Mock Test resets to a fresh intro for the selected exam
-    resetMockTest();
-    state.mock.exam = exam;
-    renderMock();
+    // Mock Test: restore an active test/report, otherwise show a fresh intro
+    if (opts.initialRestore) {
+      if (!restoreMockProgress()) {
+        resetMockTest();
+        state.mock.exam = exam;
+        renderMock();
+      }
+    } else {
+      resetMockTest();
+      state.mock.exam = exam;
+      renderMock();
+    }
 
     // Home dashboard
     loadDailyChallenge();
@@ -2867,6 +3529,7 @@
     initRetryButtons();
     initDashboard();
     initAssistant();
+    initTranslator();
 
     $$('.exam-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -2878,7 +3541,9 @@
       });
     });
 
-    setExam('ielts', true);
+    var savedExam = storageGet(STORAGE_KEYS.exam, 'ielts');
+    if (!EXAM_DATA[savedExam]) savedExam = 'ielts';
+    setExam(savedExam, true, { initialRestore: true });
   }
 
   if (document.readyState === 'loading') {

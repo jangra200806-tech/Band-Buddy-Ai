@@ -418,7 +418,7 @@ main.container {
   text-transform: uppercase;
 }
 
-.hero h2 {
+.hero h1 {
   margin: 0 0 12px;
   color: #ffffff;
   font-size: clamp(2.05rem, 10.5vw, 2.7rem);
@@ -3182,7 +3182,7 @@ input:focus {
     font-size: 0.66rem;
   }
 
-  .hero h2 {
+  .hero h1 {
     margin-bottom: 14px;
     font-size: clamp(2.5rem, 4.3vw, 3.35rem);
   }
@@ -3357,7 +3357,7 @@ input:focus {
     padding: 14px 14px 6px;
   }
 
-  .hero h2 {
+  .hero h1 {
     font-size: 1.95rem;
   }
 
@@ -3421,6 +3421,103 @@ input:focus {
   .loading-box {
     padding-left: 54px;
   }
+}
+
+/* --------------------------------------------------------------------------
+   English-to-Hindi question translation
+   -------------------------------------------------------------------------- */
+
+.translate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.translate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.translate-btn:hover:not([disabled]) {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.translate-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.translate-btn[disabled] {
+  opacity: 0.78;
+  cursor: wait;
+}
+
+.translate-btn .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  border-color: currentColor;
+  border-top-color: transparent;
+}
+
+.translation-panel {
+  margin-top: 10px;
+}
+
+.translation-panel .loading-box {
+  margin: 0;
+}
+
+.translation-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--brand);
+  background: var(--surface);
+}
+
+.translation-label {
+  display: block;
+  margin: 0 0 5px;
+  color: var(--brand-dark);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.translation-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+html[data-theme="dark"] .translation-card {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  border-left-color: var(--brand);
 }
 
 /* --------------------------------------------------------------------------

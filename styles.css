@@ -133,7 +133,7 @@ main.container {
   color: var(--brand);
 }
 
-.hero h2 {
+.hero h1 {
   margin: 0 0 10px;
   font-size: clamp(1.6rem, 4.6vw, 2.3rem);
   line-height: 1.15;
@@ -1940,7 +1940,7 @@ body {
   letter-spacing: 0.07em;
 }
 
-.hero h2 {
+.hero h1 {
   margin: 0 0 10px;
   color: #2a1650;
   font-size: clamp(1.55rem, 4.6vw, 2.3rem);
@@ -2882,7 +2882,7 @@ textarea::placeholder {
     font-size: 0.95rem;
   }
 
-  .hero h2 {
+  .hero h1 {
     font-size: clamp(1.5rem, 7vw, 2rem);
   }
 
@@ -3033,7 +3033,7 @@ textarea::placeholder {
     font-size: 1.25rem;
   }
 
-  .hero h2 {
+  .hero h1 {
     font-size: 1.58rem;
   }
 
@@ -3056,7 +3056,7 @@ textarea::placeholder {
     font-size: 0.68rem;
   }
 
-  .hero h2 {
+  .hero h1 {
     font-size: 1.45rem;
   }
 
