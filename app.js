@@ -2106,6 +2106,664 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Daily AI Assistant (Chat, Summarizer, Task Planner, Study Helper)   */
+  /* ------------------------------------------------------------------ */
+
+  var ASSISTANT_TOOLS = ['chat', 'summarize', 'tasks', 'study'];
+  var SUMMARY_LENGTH_LABELS = { short: 'Short', medium: 'Medium', detailed: 'Detailed' };
+  var STUDY_LEVEL_LABELS = { simple: 'Simple', standard: 'Standard', advanced: 'Advanced' };
+  var CHAT_SUGGESTIONS = [
+    { label: 'IELTS essay tips', prompt: 'IELTS essay likhne ke liye 3 practical tips do.' },
+    { label: 'Active vs passive voice', prompt: 'Active aur passive voice simple mein samjhao.' },
+    { label: 'Plan my day', prompt: 'Aaj ke 3 kaam ka schedule kaise banaun?' }
+  ];
+  var assistantState = {
+    tool: 'chat',
+    chatMessages: [],
+    chatBusy: false,
+    summarizeBusy: false,
+    tasksBusy: false,
+    studyBusy: false
+  };
+
+  function assistantErrorMessage(err) {
+    return err && err.message ? String(err.message) : 'Kuch galat ho gaya. Thodi der baad try karo.';
+  }
+
+  function cleanStringList(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+      .map(function (item) { return String(item == null ? '' : item).trim(); })
+      .filter(function (item) { return !!item; });
+  }
+
+  function revealResult(resultEl) {
+    if (!resultEl || resultEl.hidden) return;
+    try {
+      if (typeof resultEl.scrollIntoView === 'function') {
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } catch (_) { /* ignore */ }
+  }
+
+  function parseTaskLines(value) {
+    var seen = {};
+    var out = [];
+    String(value == null ? '' : value).split(/\r?\n/).forEach(function (rawLine) {
+      var task = String(rawLine || '').replace(/\s+/g, ' ').trim();
+      if (!task) return;
+      var key = task.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(task);
+    });
+    return out;
+  }
+
+  function formatMinutesLabel(minutes) {
+    var mins = Number(minutes) || 0;
+    if (mins >= 60 && mins % 60 === 0) {
+      var hours = mins / 60;
+      return hours + (hours === 1 ? ' hour' : ' hours');
+    }
+    return mins + ' min';
+  }
+
+  function updateChatCount() {
+    var input = $('#dai-chat-input');
+    var countEl = $('#dai-chat-count');
+    if (!input || !countEl) return;
+    countEl.textContent = input.value.length + ' / 3000';
+  }
+
+  function updateSummarizeCount() {
+    var input = $('#dai-summarize-text');
+    var countEl = $('#dai-summarize-count');
+    if (!input || !countEl) return;
+    countEl.textContent = input.value.length + ' characters';
+  }
+
+  function updateTasksCount() {
+    var input = $('#dai-tasks-input');
+    var countEl = $('#dai-tasks-count');
+    if (!input || !countEl) return;
+    var n = parseTaskLines(input.value).length;
+    countEl.textContent = n + (n === 1 ? ' task' : ' tasks');
+  }
+
+  function updateAssistantCounts() {
+    updateChatCount();
+    updateSummarizeCount();
+    updateTasksCount();
+  }
+
+  function activateAssistantTool(name) {
+    if (ASSISTANT_TOOLS.indexOf(name) === -1) return;
+    assistantState.tool = name;
+    $$('.dai-tool').forEach(function (tool) {
+      var active = tool.dataset.daiTool === name;
+      tool.classList.toggle('active', active);
+      tool.setAttribute('aria-selected', active ? 'true' : 'false');
+      tool.tabIndex = active ? 0 : -1;
+    });
+    $$('.dai-pane').forEach(function (pane) {
+      var active = pane.dataset.daiPane === name;
+      pane.classList.toggle('active', active);
+      pane.hidden = !active;
+    });
+  }
+
+  /* ----- AI Chat Assistant ----- */
+
+  function chatEmptyHtml() {
+    var chips = CHAT_SUGGESTIONS.map(function (item) {
+      return '<button type="button" class="dai-chip" data-dai-suggestion="' + esc(item.prompt) + '">' + esc(item.label) + '</button>';
+    }).join('');
+    return '<div class="dai-chat-empty">' +
+      '<span class="dai-chat-robot" aria-hidden="true">🤖</span>' +
+      '<p><strong>Hi! Main BandBuddy AI hoon.</strong><br>Padhai, exam prep ya daily kaam — jo bhi puchna hai, yahan likho.</p>' +
+      '<div class="dai-suggestions" aria-label="Sample prompts">' + chips + '</div>' +
+      '</div>';
+  }
+
+  function chatMessageHtml(message) {
+    if (message.error) {
+      return '<div class="dai-msg dai-msg-assistant dai-msg-error">' +
+        '<span class="dai-msg-avatar" aria-hidden="true">🤖</span>' +
+        '<div class="dai-msg-body"><span class="dai-msg-role">BandBuddy AI</span>' +
+        '<div class="dai-bubble"><span>' + esc(message.content) + '</span>' +
+        '<button type="button" class="btn btn-secondary dai-retry" data-dai-retry="1">🔄 Try again</button></div></div></div>';
+    }
+    var isUser = message.role === 'user';
+    return '<div class="dai-msg ' + (isUser ? 'dai-msg-user' : 'dai-msg-assistant') + '">' +
+      '<span class="dai-msg-avatar" aria-hidden="true">' + (isUser ? '🙂' : '🤖') + '</span>' +
+      '<div class="dai-msg-body"><span class="dai-msg-role">' + (isUser ? 'You' : 'BandBuddy AI') + '</span>' +
+      '<p class="dai-bubble">' + esc(message.content) + '</p></div></div>';
+  }
+
+  function chatTypingHtml() {
+    return '<div class="dai-msg dai-msg-assistant dai-msg-typing">' +
+      '<span class="dai-msg-avatar" aria-hidden="true">🤖</span>' +
+      '<div class="dai-msg-body"><span class="dai-msg-role">BandBuddy AI</span>' +
+      '<div class="dai-bubble"><span class="dai-typing">' +
+      '<span class="dai-typing-icon" aria-hidden="true">🤖</span>' +
+      '<span class="dai-typing-text">Soch raha hoon</span>' +
+      '<span class="dai-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '</span></div></div></div>';
+  }
+
+  function renderAssistantChat() {
+    var log = $('#dai-chat-log');
+    if (!log) return;
+    if (!assistantState.chatMessages.length && !assistantState.chatBusy) {
+      log.innerHTML = chatEmptyHtml();
+    } else {
+      log.innerHTML = assistantState.chatMessages.map(chatMessageHtml).join('') +
+        (assistantState.chatBusy ? chatTypingHtml() : '');
+    }
+    log.setAttribute('aria-busy', assistantState.chatBusy ? 'true' : 'false');
+    var clearBtn = $('#dai-chat-clear');
+    if (clearBtn) {
+      clearBtn.hidden = !assistantState.chatMessages.length && !assistantState.chatBusy;
+      clearBtn.disabled = assistantState.chatBusy;
+    }
+    try { log.scrollTop = log.scrollHeight; } catch (_) { /* ignore */ }
+  }
+
+  function sendChatMessage(rawText) {
+    if (assistantState.chatBusy) return;
+    var input = $('#dai-chat-input');
+    var errEl = $('#dai-chat-error');
+    var text = String(rawText == null ? '' : rawText).replace(/\r\n/g, '\n').trim();
+    if (!text) {
+      setError(errEl, 'Pehle apna message type karo.');
+      if (input) focusQuietly(input);
+      return;
+    }
+    if (text.length > 3000) {
+      setError(errEl, 'Message 3000 characters se chhota rakho.');
+      if (input) focusQuietly(input);
+      return;
+    }
+    setError(errEl, '');
+    if (input) input.value = '';
+    updateChatCount();
+    assistantState.chatMessages.push({ role: 'user', content: text });
+    assistantState.chatBusy = true;
+    var btn = $('#dai-chat-send');
+    setBusy(btn, true, 'Soch raha hoon…');
+    renderAssistantChat();
+
+    var history = assistantState.chatMessages
+      .filter(function (m) { return !m.error && (m.role === 'user' || m.role === 'assistant'); })
+      .slice(-16)
+      .map(function (m) { return { role: m.role, content: m.content }; });
+
+    callAI({ section: 'assistant_chat', exam: state.exam, messages: history })
+      .then(function (result) {
+        var reply = result && result.reply ? String(result.reply).trim() : '';
+        if (!reply) throw new Error('AI se reply nahi mila. Please try again.');
+        assistantState.chatMessages.push({ role: 'assistant', content: reply });
+      })
+      .catch(function (err) {
+        assistantState.chatMessages.push({
+          role: 'assistant',
+          content: assistantErrorMessage(err),
+          error: true,
+          retryText: text
+        });
+      })
+      .then(function () {
+        assistantState.chatBusy = false;
+        setBusy(btn, false);
+        renderAssistantChat();
+        var chatInput = $('#dai-chat-input');
+        if (chatInput) focusQuietly(chatInput);
+      });
+  }
+
+  function retryAssistantChat() {
+    if (assistantState.chatBusy) return;
+    var msgs = assistantState.chatMessages;
+    var last = msgs[msgs.length - 1];
+    if (!last || !last.error) return;
+    var text = last.retryText || '';
+    msgs.pop();
+    var prev = msgs[msgs.length - 1];
+    if (prev && prev.role === 'user' && prev.content === text) msgs.pop();
+    renderAssistantChat();
+    var draftInput = $('#dai-chat-input');
+    var draft = draftInput ? draftInput.value : '';
+    sendChatMessage(text);
+    if (draftInput && draft) {
+      draftInput.value = draft;
+      updateChatCount();
+    }
+  }
+
+  function clearAssistantChat() {
+    if (assistantState.chatBusy) return;
+    assistantState.chatMessages = [];
+    setError($('#dai-chat-error'), '');
+    renderAssistantChat();
+    var input = $('#dai-chat-input');
+    if (input) focusQuietly(input);
+  }
+
+  /* ----- Text Summarizer ----- */
+
+  function renderSummaryResult(result, lengthKey) {
+    var summary = result && result.summary ? String(result.summary).trim() : '';
+    if (!summary) throw new Error('AI se summary nahi mili. Please try again.');
+    var points = cleanStringList(result.key_points);
+    var lengthLabel = SUMMARY_LENGTH_LABELS[lengthKey] || 'Summary';
+    var html = '<div class="dai-result-head">' +
+      '<h5 class="dai-result-title"><span aria-hidden="true">📝</span><span>Summary</span></h5>' +
+      '<div class="dai-result-meta"><span class="dai-pill">' + esc(lengthLabel) + '</span>' +
+      '<span class="dai-pill">' + esc(countWords(summary)) + ' words</span></div></div>';
+    html += '<p class="dai-summary-text">' + esc(summary) + '</p>';
+    if (points.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">🔑</span> Key points</h5>' +
+        '<ul class="dai-list">' + points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+    }
+    return html;
+  }
+
+  function submitSummarize() {
+    if (assistantState.summarizeBusy) return;
+    var textEl = $('#dai-summarize-text');
+    var lengthEl = $('#dai-summarize-length');
+    var errEl = $('#dai-summarize-error');
+    var resultEl = $('#dai-summarize-result');
+    var btn = $('#dai-summarize-submit');
+    if (!textEl || !resultEl || !btn) return;
+
+    var text = textEl.value.replace(/\r\n/g, '\n').trim();
+    if (text.length < 100) {
+      setError(errEl, 'Summary ke liye kam se kam 100 characters ka text paste karo.');
+      focusQuietly(textEl);
+      return;
+    }
+    if (text.length > 12000) {
+      setError(errEl, 'Text 12,000 characters se lamba hai. Thoda chhota karke try karo.');
+      focusQuietly(textEl);
+      return;
+    }
+    var lengthKey = lengthEl ? lengthEl.value : 'medium';
+    if (!SUMMARY_LENGTH_LABELS[lengthKey]) {
+      setError(errEl, 'Choose a valid summary length.');
+      return;
+    }
+
+    setError(errEl, '');
+    assistantState.summarizeBusy = true;
+    setBusy(btn, true, 'Summarizing…');
+    showLoading(resultEl, 'Summary ban raha hai…');
+
+    callAI({ section: 'assistant_summarize', exam: state.exam, text: text, length: lengthKey })
+      .then(function (result) {
+        resultEl.innerHTML = renderSummaryResult(result, lengthKey);
+        resultEl.hidden = false;
+        revealResult(resultEl);
+      })
+      .catch(function (err) {
+        setError(errEl, '');
+        showError(resultEl, assistantErrorMessage(err), 'summarize');
+        revealResult(resultEl);
+      })
+      .then(function () {
+        assistantState.summarizeBusy = false;
+        setBusy(btn, false);
+      });
+  }
+
+  /* ----- Daily Task Planner ----- */
+
+  function renderTasksResult(result, request) {
+    var schedule = result && Array.isArray(result.schedule)
+      ? result.schedule.filter(function (slot) { return slot && slot.task; })
+      : [];
+    if (!schedule.length) throw new Error('AI se schedule nahi mila. Please try again.');
+
+    var title = result.title ? String(result.title).trim() : 'Your daily plan';
+    var taskCount = request.tasks.length;
+    var html = '<div class="dai-result-head">' +
+      '<h5 class="dai-result-title"><span aria-hidden="true">🗓️</span><span>' + esc(title) + '</span></h5>' +
+      '<div class="dai-result-meta">' +
+      '<span class="dai-pill">' + esc(taskCount + (taskCount === 1 ? ' task' : ' tasks')) + '</span>' +
+      '<span class="dai-pill">' + esc(formatMinutesLabel(request.durationMinutes) + ' from ' + request.startTime) + '</span>' +
+      '</div></div>';
+    if (result.summary) {
+      html += '<p class="dai-summary-text">' + esc(String(result.summary)) + '</p>';
+    }
+
+    var priority = cleanStringList(result.priority_tasks);
+    if (priority.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">⭐</span> Priority first</h5>' +
+        '<ol class="dai-priority">' + priority.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ol></div>';
+    }
+
+    html += '<div class="dai-block"><h5><span aria-hidden="true">🕒</span> Time-blocked schedule</h5>' +
+      '<ol class="dai-timeline">' + schedule.map(function (slot) {
+        var isBreak = slot.type === 'break';
+        var start = slot.start ? String(slot.start) : '—';
+        var end = slot.end ? String(slot.end) : '';
+        return '<li class="dai-slot' + (isBreak ? ' is-break' : '') + '">' +
+          '<span class="dai-slot-time"><strong>' + esc(start) + '</strong>' +
+          (end ? '<span>– ' + esc(end) + '</span>' : '') + '</span>' +
+          '<div class="dai-slot-body"><span class="dai-slot-tag">' + (isBreak ? '☕ Break' : '🎯 Focus') + '</span>' +
+          '<p class="dai-slot-task">' + esc(slot.task) + '</p></div></li>';
+      }).join('') + '</ol></div>';
+
+    var carryOver = cleanStringList(result.carry_over);
+    if (carryOver.length) {
+      html += '<div class="dai-callout dai-callout-warn">' +
+        '<span class="dai-callout-icon" aria-hidden="true">📦</span>' +
+        '<div><strong>Carry over to later</strong>' + esc(carryOver.join(' · ')) + '</div></div>';
+    }
+
+    var tips = cleanStringList(result.tips);
+    if (tips.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">💡</span> Tips to stay on track</h5>' +
+        '<ul class="dai-list">' + tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+    }
+    return html;
+  }
+
+  function submitTasksPlan() {
+    if (assistantState.tasksBusy) return;
+    var textEl = $('#dai-tasks-input');
+    var startEl = $('#dai-tasks-start');
+    var durationEl = $('#dai-tasks-duration');
+    var errEl = $('#dai-tasks-error');
+    var resultEl = $('#dai-tasks-result');
+    var btn = $('#dai-tasks-submit');
+    if (!textEl || !resultEl || !btn) return;
+
+    var tasks = parseTaskLines(textEl.value);
+    if (!tasks.length) {
+      setError(errEl, 'Aaj ke liye kam se kam ek task likho (har line par ek).');
+      focusQuietly(textEl);
+      return;
+    }
+    if (tasks.length > 30) {
+      setError(errEl, 'Ek baar mein 30 se zyada tasks mat daalo — schedule realistic nahi rahega.');
+      focusQuietly(textEl);
+      return;
+    }
+    if (tasks.some(function (t) { return t.length > 180; })) {
+      setError(errEl, 'Har task 180 characters se chhota rakho.');
+      focusQuietly(textEl);
+      return;
+    }
+
+    var startTime = startEl ? startEl.value.trim() : '';
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+      setError(errEl, 'Valid start time choose karo (HH:MM).');
+      if (startEl) focusQuietly(startEl);
+      return;
+    }
+    var durationMinutes = parseInt(durationEl ? durationEl.value : '', 10);
+    if (!isFinite(durationMinutes) || durationMinutes < 30 || durationMinutes > 960) {
+      setError(errEl, 'Time available choose karo (30 minutes se 16 hours tak).');
+      if (durationEl) focusQuietly(durationEl);
+      return;
+    }
+
+    var request = { tasks: tasks, startTime: startTime, durationMinutes: durationMinutes };
+    setError(errEl, '');
+    assistantState.tasksBusy = true;
+    setBusy(btn, true, 'Planning your day…');
+    showLoading(resultEl, 'Aapka din plan ho raha hai…');
+
+    callAI({
+      section: 'assistant_tasks',
+      exam: state.exam,
+      tasks: tasks,
+      startTime: startTime,
+      durationMinutes: durationMinutes
+    })
+      .then(function (result) {
+        resultEl.innerHTML = renderTasksResult(result, request);
+        resultEl.hidden = false;
+        revealResult(resultEl);
+      })
+      .catch(function (err) {
+        setError(errEl, '');
+        showError(resultEl, assistantErrorMessage(err), 'tasks');
+        revealResult(resultEl);
+      })
+      .then(function () {
+        assistantState.tasksBusy = false;
+        setBusy(btn, false);
+      });
+  }
+
+  /* ----- Study Helper ----- */
+
+  function renderStudyResult(result, levelKey) {
+    var explanation = result && result.explanation ? String(result.explanation).trim() : '';
+    var points = cleanStringList(result && result.key_points);
+    if (!explanation && !points.length) throw new Error('AI se explanation nahi mili. Please try again.');
+    var title = result && result.title ? String(result.title).trim() : 'Study topic';
+    var examples = cleanStringList(result && result.examples);
+    var practice = Array.isArray(result && result.practice)
+      ? result.practice
+          .map(function (item) {
+            return {
+              question: String(item && item.question != null ? item.question : '').trim(),
+              answer: String(item && item.answer != null ? item.answer : '').trim()
+            };
+          })
+          .filter(function (item) { return item.question && item.answer; })
+      : [];
+    var tip = result && result.tip ? String(result.tip).trim() : '';
+
+    var html = '<div class="dai-result-head">' +
+      '<h5 class="dai-result-title"><span aria-hidden="true">🎓</span><span>' + esc(title) + '</span></h5>' +
+      '<div class="dai-result-meta"><span class="dai-pill">' + esc(STUDY_LEVEL_LABELS[levelKey] || 'Standard') + ' level</span></div></div>';
+    if (explanation) {
+      html += '<p class="dai-explanation">' + esc(explanation) + '</p>';
+    }
+    if (points.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">🔑</span> Key points</h5>' +
+        '<ul class="dai-list">' + points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (examples.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">✨</span> Examples</h5>' +
+        '<ul class="dai-list">' + examples.map(function (ex) { return '<li>' + esc(ex) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (practice.length) {
+      html += '<div class="dai-block"><h5><span aria-hidden="true">🧠</span> Check your understanding</h5>' +
+        '<div class="dai-practice">' + practice.map(function (item) {
+          return '<details class="dai-practice-item">' +
+            '<summary><span class="dai-practice-q">' + esc(item.question) + '</span></summary>' +
+            '<p class="dai-practice-answer"><strong>Answer:</strong> ' + esc(item.answer) + '</p></details>';
+        }).join('') + '</div></div>';
+    }
+    if (tip) {
+      html += '<div class="dai-callout dai-callout-good">' +
+        '<span class="dai-callout-icon" aria-hidden="true">💡</span>' +
+        '<div><strong>Study tip</strong>' + esc(tip) + '</div></div>';
+    }
+    return html;
+  }
+
+  function submitStudy() {
+    if (assistantState.studyBusy) return;
+    var topicEl = $('#dai-study-topic');
+    var levelEl = $('#dai-study-level');
+    var errEl = $('#dai-study-error');
+    var resultEl = $('#dai-study-result');
+    var btn = $('#dai-study-submit');
+    if (!topicEl || !resultEl || !btn) return;
+
+    var topic = topicEl.value.replace(/\s+/g, ' ').trim();
+    if (topic.length < 2) {
+      setError(errEl, 'Topic ya sawaal likho (kam se kam 2 characters).');
+      focusQuietly(topicEl);
+      return;
+    }
+    if (topic.length > 300) {
+      setError(errEl, 'Topic 300 characters se chhota rakho.');
+      focusQuietly(topicEl);
+      return;
+    }
+    var levelKey = levelEl ? levelEl.value : 'standard';
+    if (!STUDY_LEVEL_LABELS[levelKey]) {
+      setError(errEl, 'Choose a valid explanation level.');
+      return;
+    }
+
+    setError(errEl, '');
+    assistantState.studyBusy = true;
+    setBusy(btn, true, 'Samjha raha hoon…');
+    showLoading(resultEl, 'Topic ko simple bana raha hoon…');
+
+    callAI({ section: 'assistant_study', exam: state.exam, topic: topic, level: levelKey })
+      .then(function (result) {
+        resultEl.innerHTML = renderStudyResult(result, levelKey);
+        resultEl.hidden = false;
+        revealResult(resultEl);
+      })
+      .catch(function (err) {
+        setError(errEl, '');
+        showError(resultEl, assistantErrorMessage(err), 'study');
+        revealResult(resultEl);
+      })
+      .then(function () {
+        assistantState.studyBusy = false;
+        setBusy(btn, false);
+      });
+  }
+
+  function initAssistant() {
+    var root = $('#daily-ai-assistant');
+    if (!root) return;
+
+    var toolsWrap = $('.dai-tools', root);
+    var tools = $$('.dai-tool', root);
+    if (toolsWrap) {
+      toolsWrap.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.dai-tool') : null;
+        if (!btn || !toolsWrap.contains(btn)) return;
+        activateAssistantTool(btn.dataset.daiTool || '');
+      });
+      toolsWrap.addEventListener('keydown', function (e) {
+        var idx = tools.indexOf(document.activeElement);
+        if (idx === -1) return;
+        var next = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % tools.length;
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + tools.length) % tools.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tools.length - 1;
+        if (next === null) return;
+        e.preventDefault();
+        activateAssistantTool(tools[next].dataset.daiTool || '');
+        tools[next].focus();
+      });
+    }
+
+    var chatForm = $('#dai-chat-form');
+    if (chatForm) {
+      chatForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = $('#dai-chat-input');
+        sendChatMessage(input ? input.value : '');
+      });
+    }
+    var chatInput = $('#dai-chat-input');
+    if (chatInput) {
+      chatInput.addEventListener('input', function () {
+        updateChatCount();
+        if (chatInput.value.trim()) setError($('#dai-chat-error'), '');
+      });
+      chatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          if (chatForm) chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      });
+    }
+    var chatLog = $('#dai-chat-log');
+    if (chatLog) {
+      chatLog.addEventListener('click', function (e) {
+        var target = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!target) return;
+        if (target.hasAttribute('data-dai-suggestion')) {
+          var prompt = target.getAttribute('data-dai-suggestion') || '';
+          if (prompt) sendChatMessage(prompt);
+        } else if (target.hasAttribute('data-dai-retry')) {
+          retryAssistantChat();
+        }
+      });
+    }
+    var chatClear = $('#dai-chat-clear');
+    if (chatClear) chatClear.addEventListener('click', clearAssistantChat);
+
+    var summarizeForm = $('#dai-summarize-form');
+    if (summarizeForm) {
+      summarizeForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitSummarize();
+      });
+    }
+    var summarizeText = $('#dai-summarize-text');
+    if (summarizeText) {
+      summarizeText.addEventListener('input', function () {
+        updateSummarizeCount();
+        setError($('#dai-summarize-error'), '');
+      });
+    }
+
+    var tasksForm = $('#dai-tasks-form');
+    if (tasksForm) {
+      tasksForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitTasksPlan();
+      });
+    }
+    var tasksInput = $('#dai-tasks-input');
+    if (tasksInput) {
+      tasksInput.addEventListener('input', function () {
+        updateTasksCount();
+        setError($('#dai-tasks-error'), '');
+      });
+    }
+
+    var studyForm = $('#dai-study-form');
+    if (studyForm) {
+      studyForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitStudy();
+      });
+    }
+    var studyTopic = $('#dai-study-topic');
+    if (studyTopic) {
+      studyTopic.addEventListener('input', function () {
+        setError($('#dai-study-error'), '');
+      });
+    }
+
+    [
+      ['#dai-summarize-result', submitSummarize],
+      ['#dai-tasks-result', submitTasksPlan],
+      ['#dai-study-result', submitStudy]
+    ].forEach(function (pair) {
+      var el = $(pair[0]);
+      if (!el) return;
+      el.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-retry]') : null;
+        if (btn) pair[1]();
+      });
+    });
+
+    activateAssistantTool('chat');
+    updateAssistantCounts();
+    renderAssistantChat();
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Exam switching + init                                               */
   /* ------------------------------------------------------------------ */
 
@@ -2208,6 +2866,7 @@
     initFeedbackTools();
     initRetryButtons();
     initDashboard();
+    initAssistant();
 
     $$('.exam-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {

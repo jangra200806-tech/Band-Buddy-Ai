@@ -20,8 +20,9 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=20261226-theme">
-  <link rel="stylesheet" href="premium.css?v=20261226-premium">
+  <link rel="stylesheet" href="styles.css?v=20261227-assistant">
+  <link rel="stylesheet" href="premium.css?v=20261227-assistant">
+  <link rel="stylesheet" href="assistant.css?v=20261227-assistant">
 </head>
 <body>
   <header class="site-header" id="top">
@@ -140,6 +141,187 @@
         <p class="dash-hint" id="my-words-empty">Feedback mein aaye better words par “Save” dabao — wo yahan aayenge.</p>
         <ul class="my-words-list" id="my-words-list" hidden></ul>
       </article>
+    </section>
+
+    <!-- ============ DAILY AI ASSISTANT ============ -->
+    <section class="assistant-section" id="daily-ai-assistant" aria-labelledby="assistant-title">
+      <div class="assistant-intro">
+        <div class="assistant-intro-copy">
+          <p class="eyebrow"><span aria-hidden="true">✨</span> Roz ka AI dost</p>
+          <h3 id="assistant-title">Daily AI Assistant</h3>
+          <p class="assistant-lead">Chat karo, lambe text ka summary lo, apne din ka organized schedule banao aur kisi bhi topic ko aasaan bhasha mein samjho — har jawab real AI se.</p>
+        </div>
+        <span class="assistant-badge" aria-hidden="true">🤖 4 AI tools</span>
+      </div>
+
+      <div class="dai-tools" role="tablist" aria-label="Daily AI Assistant tools">
+        <button type="button" class="dai-tool dai-tool-chat active" id="dai-tool-chat" role="tab" aria-selected="true" aria-controls="dai-pane-chat" data-dai-tool="chat">
+          <span class="dai-tool-icon" aria-hidden="true">💬</span>
+          <span class="dai-tool-text">
+            <span class="dai-tool-label">AI Chat Assistant</span>
+            <span class="dai-tool-desc">Kuch bhi pucho</span>
+          </span>
+        </button>
+        <button type="button" class="dai-tool dai-tool-summarize" id="dai-tool-summarize" role="tab" aria-selected="false" aria-controls="dai-pane-summarize" data-dai-tool="summarize" tabindex="-1">
+          <span class="dai-tool-icon" aria-hidden="true">📝</span>
+          <span class="dai-tool-text">
+            <span class="dai-tool-label">Text Summarizer</span>
+            <span class="dai-tool-desc">Lamba text, short mein</span>
+          </span>
+        </button>
+        <button type="button" class="dai-tool dai-tool-tasks" id="dai-tool-tasks" role="tab" aria-selected="false" aria-controls="dai-pane-tasks" data-dai-tool="tasks" tabindex="-1">
+          <span class="dai-tool-icon" aria-hidden="true">🗓️</span>
+          <span class="dai-tool-text">
+            <span class="dai-tool-label">Daily Task Planner</span>
+            <span class="dai-tool-desc">Din ka schedule</span>
+          </span>
+        </button>
+        <button type="button" class="dai-tool dai-tool-study" id="dai-tool-study" role="tab" aria-selected="false" aria-controls="dai-pane-study" data-dai-tool="study" tabindex="-1">
+          <span class="dai-tool-icon" aria-hidden="true">🎓</span>
+          <span class="dai-tool-text">
+            <span class="dai-tool-label">Study Helper</span>
+            <span class="dai-tool-desc">Topics aasaan bhasha mein</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="dai-panes">
+        <!-- AI Chat Assistant -->
+        <div class="dai-pane card active" id="dai-pane-chat" role="tabpanel" aria-labelledby="dai-tool-chat" data-dai-pane="chat">
+          <div class="dai-pane-head">
+            <div>
+              <h4>💬 AI Chat Assistant</h4>
+              <p>Apna sawaal ya message likho — BandBuddy AI help karega.</p>
+            </div>
+            <button type="button" class="btn-link dai-clear" id="dai-chat-clear" hidden>Clear chat</button>
+          </div>
+          <div class="dai-chat-log" id="dai-chat-log" role="log" aria-live="polite" aria-label="Chat with BandBuddy AI">
+            <div class="dai-chat-empty">
+              <span class="dai-chat-robot" aria-hidden="true">🤖</span>
+              <p><strong>Hi! Main BandBuddy AI hoon.</strong><br>Padhai, exam prep ya daily kaam — jo bhi puchna hai, yahan likho.</p>
+              <div class="dai-suggestions" aria-label="Sample prompts">
+                <button type="button" class="dai-chip" data-dai-suggestion="IELTS essay likhne ke liye 3 practical tips do.">IELTS essay tips</button>
+                <button type="button" class="dai-chip" data-dai-suggestion="Active aur passive voice simple mein samjhao.">Active vs passive voice</button>
+                <button type="button" class="dai-chip" data-dai-suggestion="Aaj ke 3 kaam ka schedule kaise banaun?">Plan my day</button>
+              </div>
+            </div>
+          </div>
+          <form class="dai-chat-form" id="dai-chat-form" novalidate>
+            <div class="field">
+              <div class="label-row">
+                <label for="dai-chat-input">Your message</label>
+                <span class="meta"><span id="dai-chat-count">0 / 3000</span></span>
+              </div>
+              <textarea id="dai-chat-input" rows="2" maxlength="3000" placeholder="Type your message… (Shift+Enter for a new line)"></textarea>
+            </div>
+            <p class="form-error" id="dai-chat-error" role="alert" hidden></p>
+            <div class="dai-chat-actions">
+              <button type="submit" class="btn btn-primary" id="dai-chat-send"><span class="btn-label">Send message</span></button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Text Summarizer -->
+        <div class="dai-pane card" id="dai-pane-summarize" role="tabpanel" aria-labelledby="dai-tool-summarize" data-dai-pane="summarize" hidden>
+          <div class="dai-pane-head">
+            <div>
+              <h4>📝 Text Summarizer</h4>
+              <p>Lamba paragraph, notes ya article paste karo — short summary aur key points pao.</p>
+            </div>
+          </div>
+          <form id="dai-summarize-form" class="dai-form" novalidate>
+            <div class="field">
+              <div class="label-row">
+                <label for="dai-summarize-text">Text to summarize</label>
+                <span class="meta"><span id="dai-summarize-count">0 characters</span> · min 100</span>
+              </div>
+              <textarea id="dai-summarize-text" rows="7" maxlength="12000" placeholder="Yahan lamba text paste karo…"></textarea>
+            </div>
+            <div class="field">
+              <label for="dai-summarize-length">Summary length</label>
+              <select id="dai-summarize-length">
+                <option value="short">Short — quick gist</option>
+                <option value="medium" selected>Medium — balanced</option>
+                <option value="detailed">Detailed — full coverage</option>
+              </select>
+            </div>
+            <p class="form-error" id="dai-summarize-error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary" id="dai-summarize-submit"><span class="btn-label">Summarize text</span></button>
+          </form>
+          <div class="dai-result" id="dai-summarize-result" aria-live="polite" hidden></div>
+        </div>
+
+        <!-- Daily Task Planner -->
+        <div class="dai-pane card" id="dai-pane-tasks" role="tabpanel" aria-labelledby="dai-tool-tasks" data-dai-pane="tasks" hidden>
+          <div class="dai-pane-head">
+            <div>
+              <h4>🗓️ Daily Task Planner</h4>
+              <p>Apne aaj ke kaam aur available time batao — AI unka practical time-block schedule bana dega.</p>
+            </div>
+          </div>
+          <form id="dai-tasks-form" class="dai-form" novalidate>
+            <div class="field">
+              <div class="label-row">
+                <label for="dai-tasks-input">Aaj ke tasks</label>
+                <span class="meta"><span id="dai-tasks-count">0 tasks</span> · ek line mein ek</span>
+              </div>
+              <textarea id="dai-tasks-input" rows="6" maxlength="3000" placeholder="Example:&#10;Maths homework complete karna&#10;IELTS Writing Task 2 practice&#10;30 minutes reading"></textarea>
+            </div>
+            <div class="dai-grid-2">
+              <div class="field">
+                <label for="dai-tasks-start">Start time</label>
+                <input type="time" id="dai-tasks-start" value="09:00" step="300">
+              </div>
+              <div class="field">
+                <label for="dai-tasks-duration">Time available</label>
+                <select id="dai-tasks-duration">
+                  <option value="60">1 hour</option>
+                  <option value="120">2 hours</option>
+                  <option value="180">3 hours</option>
+                  <option value="240" selected>4 hours</option>
+                  <option value="300">5 hours</option>
+                  <option value="360">6 hours</option>
+                  <option value="480">8 hours</option>
+                  <option value="600">10 hours</option>
+                </select>
+              </div>
+            </div>
+            <p class="form-error" id="dai-tasks-error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary" id="dai-tasks-submit"><span class="btn-label">Build my day plan</span></button>
+          </form>
+          <div class="dai-result" id="dai-tasks-result" aria-live="polite" hidden></div>
+        </div>
+
+        <!-- Study Helper -->
+        <div class="dai-pane card" id="dai-pane-study" role="tabpanel" aria-labelledby="dai-tool-study" data-dai-pane="study" hidden>
+          <div class="dai-pane-head">
+            <div>
+              <h4>🎓 Study Helper</h4>
+              <p>Kisi bhi topic ya sawaal ko apne level ke hisaab se samjho — examples aur practice questions ke saath.</p>
+            </div>
+          </div>
+          <form id="dai-study-form" class="dai-form" novalidate>
+            <div class="field">
+              <div class="label-row">
+                <label for="dai-study-topic">Topic ya sawaal</label>
+                <span class="meta">max 300 characters</span>
+              </div>
+              <textarea id="dai-study-topic" rows="2" maxlength="300" placeholder="e.g. Active and passive voice, Photosynthesis, How to solve percentage problems…"></textarea>
+            </div>
+            <div class="field">
+              <label for="dai-study-level">Samajhne ka level</label>
+              <select id="dai-study-level">
+                <option value="simple">Simple — bilkul aasaan bhasha</option>
+                <option value="standard" selected>Standard — clear + examples</option>
+                <option value="advanced">Advanced — exam-level depth</option>
+              </select>
+            </div>
+            <p class="form-error" id="dai-study-error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary" id="dai-study-submit"><span class="btn-label">Explain this topic</span></button>
+          </form>
+          <div class="dai-result" id="dai-study-result" aria-live="polite" hidden></div>
+        </div>
+      </div>
     </section>
 
     <!-- ============ 4 PRACTICE CARDS ============ -->
@@ -327,6 +509,6 @@
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261227-assistant" defer></script>
 </body>
 </html>

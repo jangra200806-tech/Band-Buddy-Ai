@@ -1,0 +1,1492 @@
+/* ==========================================================================
+   BandBuddy AI — Daily AI Assistant (Project 7)
+   Design-only layer loaded after premium.css. Mobile-first (360px safe),
+   light + dark theme, Poppins inherited from premium.css.
+   ========================================================================== */
+
+:root {
+  --dai-intro-grad: linear-gradient(135deg, #4c1d95 0%, #6d28d9 40%, #2563eb 100%);
+  --dai-intro-shadow: 0 20px 44px rgba(76, 29, 149, 0.26);
+}
+
+html[data-theme="dark"] {
+  --dai-intro-grad: linear-gradient(135deg, #2e1065 0%, #312e81 45%, #1d4ed8 100%);
+  --dai-intro-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+}
+
+.assistant-section {
+  margin: 0 0 22px;
+  scroll-margin-top: 16px;
+  animation: daiRise 0.55s 0.08s both;
+}
+
+/* --------------------------------------------------------------------------
+   Intro banner
+   -------------------------------------------------------------------------- */
+
+.assistant-intro {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 16px 18px;
+  border-radius: 24px;
+  color: #ffffff;
+  background:
+    radial-gradient(320px 200px at 96% 0%, rgba(96, 165, 250, 0.44), transparent 70%),
+    radial-gradient(260px 180px at 0% 100%, rgba(192, 132, 252, 0.34), transparent 70%),
+    var(--dai-intro-grad);
+  box-shadow: var(--dai-intro-shadow);
+  overflow: hidden;
+}
+
+.assistant-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+  opacity: 0.6;
+}
+
+.assistant-intro-copy {
+  min-width: 0;
+}
+
+.assistant-intro .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.assistant-intro h3 {
+  margin: 0 0 7px;
+  color: #ffffff;
+  font-size: clamp(1.45rem, 6vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.assistant-lead {
+  margin: 0;
+  max-width: 62ch;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.82rem;
+  line-height: 1.68;
+}
+
+.assistant-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* --------------------------------------------------------------------------
+   Tool cards (2x2 on phone, 4 in one row on laptop)
+   -------------------------------------------------------------------------- */
+
+.dai-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+
+.dai-tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 112px;
+  margin: 0;
+  padding: 12px 11px;
+  border-radius: 20px;
+  border: 1.5px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, color 0.22s ease;
+}
+
+.dai-tool-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 1.28rem;
+  line-height: 1;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.22s ease, background-color 0.22s ease, color 0.22s ease;
+}
+
+.dai-tool-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dai-tool-label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+}
+
+.dai-tool-desc {
+  display: block;
+  color: inherit;
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.dai-tool-chat {
+  background: linear-gradient(145deg, #e0f2fe 0%, #dbeafe 100%);
+  color: #075985;
+  border-color: #bae6fd;
+  box-shadow: 0 12px 26px rgba(14, 165, 233, 0.12);
+  animation: daiRise 0.5s 0.06s both;
+}
+
+.dai-tool-summarize {
+  background: linear-gradient(145deg, #fce7f3 0%, #f3e8ff 100%);
+  color: #9d174d;
+  border-color: #fbcfe8;
+  box-shadow: 0 12px 26px rgba(219, 39, 119, 0.1);
+  animation: daiRise 0.5s 0.12s both;
+}
+
+.dai-tool-tasks {
+  background: linear-gradient(145deg, #fef3c7 0%, #ffedd5 100%);
+  color: #92400e;
+  border-color: #fde68a;
+  box-shadow: 0 12px 26px rgba(217, 119, 6, 0.1);
+  animation: daiRise 0.5s 0.18s both;
+}
+
+.dai-tool-study {
+  background: linear-gradient(145deg, #d1fae5 0%, #cffafe 100%);
+  color: #065f46;
+  border-color: #a7f3d0;
+  box-shadow: 0 12px 26px rgba(5, 150, 105, 0.1);
+  animation: daiRise 0.5s 0.24s both;
+}
+
+.dai-tool-chat .dai-tool-icon {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+}
+
+.dai-tool-summarize .dai-tool-icon {
+  background: linear-gradient(135deg, #ec4899, #a855f7);
+}
+
+.dai-tool-tasks .dai-tool-icon {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+}
+
+.dai-tool-study .dai-tool-icon {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+}
+
+.dai-tool:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 32px rgba(61, 42, 130, 0.16);
+}
+
+.dai-tool:hover .dai-tool-icon {
+  transform: scale(1.06) rotate(-3deg);
+}
+
+.dai-tool.active,
+.dai-tool.active:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-2px);
+  animation: none;
+}
+
+.dai-tool.active .dai-tool-desc {
+  opacity: 0.94;
+}
+
+.dai-tool.active .dai-tool-icon {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px rgba(15, 23, 42, 0.16);
+}
+
+.dai-tool-chat.active {
+  background: linear-gradient(135deg, #0369a1 0%, #2563eb 52%, #4f46e5 100%);
+  box-shadow: 0 18px 34px rgba(37, 99, 235, 0.34);
+}
+
+.dai-tool-summarize.active {
+  background: linear-gradient(135deg, #be185d 0%, #db2777 50%, #9333ea 100%);
+  box-shadow: 0 18px 34px rgba(219, 39, 119, 0.32);
+}
+
+.dai-tool-tasks.active {
+  background: linear-gradient(135deg, #b45309 0%, #ea580c 55%, #e11d48 100%);
+  box-shadow: 0 18px 34px rgba(217, 119, 6, 0.32);
+}
+
+.dai-tool-study.active {
+  background: linear-gradient(135deg, #047857 0%, #0d9488 55%, #0284c7 100%);
+  box-shadow: 0 18px 34px rgba(5, 150, 105, 0.3);
+}
+
+.dai-tool:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(109, 40, 217, 0.24), 0 16px 32px rgba(61, 42, 130, 0.16);
+}
+
+html[data-theme="dark"] .dai-tool-chat:not(.active) {
+  background: linear-gradient(145deg, rgba(14, 165, 233, 0.24), rgba(37, 99, 235, 0.14));
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+html[data-theme="dark"] .dai-tool-summarize:not(.active) {
+  background: linear-gradient(145deg, rgba(219, 39, 119, 0.24), rgba(168, 85, 247, 0.14));
+  color: #f9a8d4;
+  border-color: rgba(244, 114, 182, 0.28);
+}
+
+html[data-theme="dark"] .dai-tool-tasks:not(.active) {
+  background: linear-gradient(145deg, rgba(217, 119, 6, 0.24), rgba(249, 115, 22, 0.14));
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.26);
+}
+
+html[data-theme="dark"] .dai-tool-study:not(.active) {
+  background: linear-gradient(145deg, rgba(5, 150, 105, 0.24), rgba(6, 182, 212, 0.14));
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.26);
+}
+
+html[data-theme="dark"] .dai-tool.active {
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   Panels
+   -------------------------------------------------------------------------- */
+
+.dai-pane {
+  margin: 0 0 16px;
+  padding: 18px 15px;
+  border-radius: 22px;
+  animation: daiPanel 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.dai-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dai-pane-head > div {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.dai-pane-head h4 {
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+}
+
+.dai-pane-head p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.62;
+}
+
+.dai-clear {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.dai-form .field:last-of-type {
+  margin-bottom: 14px;
+}
+
+.dai-form input[type="time"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background-color: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  box-shadow: inset 0 1px 2px rgba(30, 27, 75, 0.03);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.dai-form input[type="time"]:hover {
+  border-color: var(--border-strong);
+}
+
+.dai-form input[type="time"]:focus {
+  outline: none;
+  border-color: var(--brand);
+  background-color: var(--input-focus-bg);
+  box-shadow: var(--ring);
+}
+
+.dai-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  min-width: 0;
+}
+
+#dai-summarize-text {
+  min-height: 170px;
+}
+
+#dai-tasks-input {
+  min-height: 150px;
+}
+
+#dai-study-topic {
+  min-height: 76px;
+}
+
+#dai-chat-input {
+  min-height: 70px;
+}
+
+.dai-form .btn,
+.dai-chat-actions .btn {
+  width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   AI Chat Assistant
+   -------------------------------------------------------------------------- */
+
+.dai-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 250px;
+  max-height: 440px;
+  margin-bottom: 12px;
+  padding: 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.dai-chat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  padding: 10px 4px;
+  text-align: center;
+}
+
+.dai-chat-robot {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ede9fe, #dbeafe);
+  box-shadow: 0 10px 22px rgba(79, 70, 229, 0.18);
+  font-size: 1.8rem;
+  line-height: 1;
+  animation: daiFloat 3s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .dai-chat-robot {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.34), rgba(37, 99, 235, 0.26));
+}
+
+.dai-chat-empty p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+
+.dai-chat-empty p strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.dai-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.dai-chip {
+  width: auto;
+  max-width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--brand-dark);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.dai-chip:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.dai-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.dai-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  animation: daiFade 0.25s ease;
+}
+
+.dai-msg-user {
+  flex-direction: row-reverse;
+  align-self: flex-end;
+}
+
+.dai-msg-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #ede9fe, #dbeafe);
+  color: var(--brand-dark);
+  font-size: 1.02rem;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.14);
+}
+
+.dai-msg-user .dai-msg-avatar {
+  background: linear-gradient(135deg, #6d28d9, #2563eb);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .dai-msg-avatar {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.36), rgba(37, 99, 235, 0.28));
+  color: #e0e7ff;
+}
+
+html[data-theme="dark"] .dai-msg-user .dai-msg-avatar {
+  background: linear-gradient(135deg, #6d28d9, #2563eb);
+  color: #ffffff;
+}
+
+.dai-msg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: calc(100% - 40px);
+}
+
+.dai-msg-user .dai-msg-body {
+  align-items: flex-end;
+}
+
+.dai-msg-role {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dai-bubble {
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  border-bottom-left-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.84rem;
+  line-height: 1.64;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-shadow: 0 4px 12px rgba(30, 27, 75, 0.05);
+}
+
+.dai-msg-user .dai-bubble {
+  border-color: transparent;
+  border-radius: 16px;
+  border-bottom-right-radius: 5px;
+  background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 52%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.24);
+}
+
+.dai-msg-error .dai-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+  white-space: normal;
+  box-shadow: none;
+}
+
+.dai-retry {
+  width: auto;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+/* Typing indicator */
+
+.dai-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+}
+
+.dai-typing-icon {
+  font-size: 1rem;
+  line-height: 1;
+  animation: daiFloat 1.6s ease-in-out infinite;
+}
+
+.dai-typing-text {
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.dai-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dai-dots i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brand);
+  animation: daiDot 1.05s ease-in-out infinite;
+}
+
+.dai-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.dai-dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.dai-chat-form {
+  margin: 0;
+}
+
+.dai-chat-form .field {
+  margin-bottom: 10px;
+}
+
+.dai-chat-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* --------------------------------------------------------------------------
+   Shared result blocks (summarizer, task planner, study helper)
+   -------------------------------------------------------------------------- */
+
+.dai-result {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  animation: daiFade 0.34s ease;
+}
+
+.dai-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.dai-result-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.dai-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dai-summary-text {
+  margin: 0;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.86rem;
+  line-height: 1.74;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dai-block {
+  margin-top: 14px;
+}
+
+.dai-block h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+
+.dai-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dai-list li {
+  position: relative;
+  min-width: 0;
+  padding: 9px 11px 9px 30px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+
+.dai-list li::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 13px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #2563eb);
+}
+
+.dai-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+
+.dai-callout-icon {
+  flex: none;
+  line-height: 1.5;
+}
+
+.dai-callout strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.dai-callout-warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--text-soft);
+}
+
+.dai-callout-warn strong {
+  color: var(--warn);
+}
+
+.dai-callout-good {
+  border-color: var(--good-border);
+  background: var(--good-bg);
+}
+
+.dai-callout-good strong {
+  color: var(--good);
+}
+
+/* --------------------------------------------------------------------------
+   Daily Task Planner timeline
+   -------------------------------------------------------------------------- */
+
+.dai-timeline {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dai-slot {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.dai-slot:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.dai-slot-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--brand-dark);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dai-slot-time strong {
+  display: block;
+  max-width: 100%;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.dai-slot-time span {
+  display: block;
+  max-width: 100%;
+  opacity: 0.82;
+}
+
+.dai-slot-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dai-slot-tag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dai-slot-task {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.56;
+  overflow-wrap: anywhere;
+}
+
+.dai-slot.is-break {
+  border-color: var(--good-border);
+  border-style: dashed;
+  background: var(--good-bg);
+}
+
+.dai-slot.is-break:hover {
+  border-color: var(--good-border);
+}
+
+.dai-slot.is-break .dai-slot-time {
+  border-color: var(--good-border);
+  color: var(--good);
+}
+
+.dai-slot.is-break .dai-slot-tag {
+  border-color: var(--good-border);
+  background: var(--surface);
+  color: var(--good);
+}
+
+.dai-slot.is-break .dai-slot-task {
+  color: var(--text-soft);
+}
+
+.dai-priority {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dai-prio;
+}
+
+.dai-priority li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--good-border);
+  border-radius: 12px;
+  background: var(--good-bg);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  counter-increment: dai-prio;
+  overflow-wrap: anywhere;
+}
+
+.dai-priority li::before {
+  content: counter(dai-prio);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Study Helper
+   -------------------------------------------------------------------------- */
+
+.dai-explanation {
+  margin: 0;
+  padding: 2px 0 0;
+  color: var(--text-soft);
+  font-size: 0.86rem;
+  line-height: 1.76;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dai-practice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.dai-practice-item {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dai-practice-item[open] {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.dai-practice-item summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.55;
+  cursor: pointer;
+  list-style: none;
+}
+
+.dai-practice-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.dai-practice-q {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dai-practice-item summary::after {
+  content: "Show answer";
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.dai-practice-item[open] summary::after {
+  content: "Hide answer";
+}
+
+.dai-practice-item summary:hover::after {
+  border-color: var(--brand);
+}
+
+.dai-practice-item summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px rgba(109, 40, 217, 0.22);
+}
+
+.dai-practice-answer {
+  margin: 0 12px 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+   Loading / empty / result helpers
+   -------------------------------------------------------------------------- */
+
+.dai-loading {
+  margin: 0;
+}
+
+.dai-result .dai-loading + .alert,
+.dai-result .alert.error {
+  margin-bottom: 10px;
+}
+
+.dai-empty-note {
+  margin: 0;
+  padding: 12px 13px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.62;
+}
+
+.dai-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Keyframes
+   -------------------------------------------------------------------------- */
+
+@keyframes daiRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes daiFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes daiPanel {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes daiFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes daiDot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive — tablet and laptop
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 560px) {
+  .dai-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+}
+
+@media (min-width: 620px) {
+  .assistant-intro {
+    padding: 24px 24px 22px;
+  }
+
+  .assistant-lead {
+    font-size: 0.86rem;
+  }
+
+  .dai-tools {
+    gap: 12px;
+    margin: 14px 0 16px;
+  }
+
+  .dai-tool {
+    min-height: 114px;
+    padding: 14px 13px;
+    gap: 9px;
+  }
+
+  .dai-tool-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 1.34rem;
+  }
+
+  .dai-tool-label {
+    font-size: 0.92rem;
+  }
+
+  .dai-tool-desc {
+    font-size: 0.68rem;
+  }
+
+  .dai-pane {
+    padding: 22px 22px;
+  }
+
+  .dai-pane-head h4 {
+    font-size: 1.12rem;
+  }
+
+  .dai-pane-head p {
+    font-size: 0.83rem;
+  }
+
+  .dai-chat-log {
+    padding: 18px 16px;
+    max-height: 480px;
+  }
+
+  .dai-chat-actions .btn {
+    width: auto;
+    min-width: 180px;
+  }
+
+  .dai-result-head {
+    margin-bottom: 14px;
+  }
+
+  .dai-slot {
+    grid-template-columns: 102px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .dai-slot-time strong {
+    font-size: 0.78rem;
+  }
+
+  .dai-slot-time span {
+    font-size: 0.68rem;
+  }
+
+  .dai-slot-task {
+    font-size: 0.85rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .assistant-intro {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 26px 28px;
+  }
+
+  .assistant-badge {
+    align-self: center;
+    padding: 9px 15px;
+    font-size: 0.74rem;
+  }
+
+  .dai-tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .dai-tool {
+    min-height: 116px;
+    padding: 15px 14px;
+  }
+
+  .dai-chat-log {
+    min-height: 300px;
+  }
+
+  .dai-msg-body {
+    max-width: 82%;
+  }
+
+  .dai-chat-empty {
+    padding: 20px 8px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Small phones (360px / 320px)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 380px) {
+  .assistant-intro {
+    padding: 18px 14px 16px;
+    border-radius: 20px;
+  }
+
+  .assistant-lead {
+    font-size: 0.78rem;
+  }
+
+  .assistant-badge {
+    font-size: 0.64rem;
+    padding: 6px 11px;
+  }
+
+  .dai-tools {
+    gap: 8px;
+  }
+
+  .dai-tool {
+    min-height: 108px;
+    padding: 11px 10px;
+    gap: 7px;
+    border-radius: 18px;
+  }
+
+  .dai-tool-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 1.14rem;
+  }
+
+  .dai-tool-label {
+    font-size: 0.82rem;
+  }
+
+  .dai-tool-desc {
+    font-size: 0.6rem;
+  }
+
+  .dai-pane {
+    padding: 16px 13px;
+    border-radius: 20px;
+  }
+
+  .dai-pane-head h4 {
+    font-size: 1rem;
+  }
+
+  .dai-chat-log {
+    padding: 12px 10px;
+    border-radius: 16px;
+  }
+
+  .dai-chip {
+    font-size: 0.68rem;
+    padding: 7px 10px;
+  }
+
+  .dai-msg {
+    gap: 6px;
+  }
+
+  .dai-msg-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+    font-size: 0.92rem;
+  }
+
+  .dai-msg-body {
+    max-width: calc(100% - 34px);
+  }
+
+  .dai-bubble {
+    padding: 9px 11px;
+    font-size: 0.8rem;
+  }
+
+  .dai-result-title {
+    font-size: 0.92rem;
+  }
+
+  .dai-summary-text {
+    padding: 12px 12px;
+    font-size: 0.82rem;
+  }
+
+  .dai-slot {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .dai-slot-time strong {
+    font-size: 0.68rem;
+  }
+
+  .dai-slot-time span {
+    font-size: 0.62rem;
+  }
+
+  .dai-slot-task {
+    font-size: 0.8rem;
+  }
+
+  .dai-practice-item summary {
+    padding: 10px;
+    font-size: 0.8rem;
+  }
+
+  .dai-practice-item summary::after {
+    padding: 3px 7px;
+    font-size: 0.56rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-section,
+  .dai-tool,
+  .dai-pane,
+  .dai-msg,
+  .dai-result,
+  .dai-chat-robot,
+  .dai-typing-icon,
+  .dai-dots i {
+    animation: none !important;
+  }
+}
